@@ -1,0 +1,38 @@
+{
+    "name": "com.bhaptics.vrchat-avatar.Tests.Ndmf",
+    "rootNamespace": "bHaptics.VRChatAvatar.Tests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "com.bhaptics.vrchat-avatar",
+        "com.bhaptics.vrchat-avatar.Editor",
+        "nadena.dev.ndmf",
+        "VRC.SDKBase"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "VRCSDK3A.dll",
+        "VRCSDKBase.dll",
+        "VRC.Dynamics.dll",
+        "VRC.SDK3.Dynamics.Contact.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "BHAPTICS_NDMF"
+    ],
+    "versionDefines": [
+        {
+            "name": "nadena.dev.ndmf",
+            "expression": "[1.15.0,2.0.0)",
+            "define": "BHAPTICS_NDMF"
+        }
+    ],
+    "noEngineReferences": false
+}

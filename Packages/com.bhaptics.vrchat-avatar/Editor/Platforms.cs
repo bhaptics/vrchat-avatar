@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 using UnityEngine;
 
@@ -6,6 +7,15 @@ namespace bHaptics.VRChatAvatar
     /// The build target's platform, and which of a device's receiver sets uploads for it.
     public static class Platforms
     {
+        /// Set by the NDMF assembly on load: returns true when NDMF runs at upload, and with it the pass that selects the sets.
+        internal static Func<bool> BuildSelectsSets;
+
+        /// Returns true when the build itself makes every device upload the build target's set, so a mismatch doesn't block it.
+        internal static bool SelectsSetsInBuild()
+        {
+            return BuildSelectsSets != null && BuildSelectsSets();
+        }
+
         /// Returns true when the build target is Android or iOS, which upload the Quest set (v2m).
         public static bool IsBuildTargetMobile()
         {
@@ -21,6 +31,19 @@ namespace bHaptics.VRChatAvatar
             SetUploaded(device.quest, isMobile);
             device.pcParts.ForEach(part => SetUploaded(part, !isMobile));
             device.questParts.ForEach(part => SetUploaded(part, isMobile));
+        }
+
+        /// SelectUploadedSet for every device of setup, recorded nowhere, for a build's copy of the avatar.
+        /// Another avatar's objects are left out: a copy's references to them still point at the originals.
+        internal static void SelectUploadedSets(HapticsSetup setup, bool isMobile)
+        {
+            foreach (var device in setup.devices)
+            {
+                if (setup.IsOnThisAvatar(device))
+                {
+                    SelectUploadedSet(device, isMobile);
+                }
+            }
         }
 
         /// Returns true when every existing set and part of device uploads only on its own platform.

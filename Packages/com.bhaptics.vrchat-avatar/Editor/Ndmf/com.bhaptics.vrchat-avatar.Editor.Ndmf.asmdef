@@ -1,0 +1,29 @@
+{
+  "name": "com.bhaptics.vrchat-avatar.Editor.Ndmf",
+  "rootNamespace": "bHaptics.VRChatAvatar",
+  "references": [
+    "nadena.dev.ndmf",
+    "VRC.SDKBase",
+    "com.bhaptics.vrchat-avatar",
+    "com.bhaptics.vrchat-avatar.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "defineConstraints": [
+    "BHAPTICS_NDMF"
+  ],
+  "versionDefines": [
+    {
+      "name": "nadena.dev.ndmf",
+      "expression": "[1.15.0,2.0.0)",
+      "define": "BHAPTICS_NDMF"
+    }
+  ],
+  "noEngineReferences": false
+}

@@ -436,6 +436,24 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void SelectUploadedSets_LeavesOutAnotherAvatarsObjects()
+        {
+            var other = CreateOtherAvatarWithDevice(out var pasted);
+            try
+            {
+                Platforms.SelectUploadedSet(pasted, false);
+
+                Platforms.SelectUploadedSets(setup, true);
+
+                AssertUploadsSetFor(pasted, false);
+            }
+            finally
+            {
+                Object.DestroyImmediate(other);
+            }
+        }
+
+        [Test]
         public void AddDevice_ShowsTheMeshes()
         {
             GiveDefinitionMeshes();
