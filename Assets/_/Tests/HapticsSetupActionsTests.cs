@@ -454,6 +454,33 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void GetProblemsAfterSelecting_TakesTheDevicesAsSelected()
+        {
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            Platforms.SelectUploadedSet(device, false);
+
+            Assert.That(UploadChecks.GetProblems(avatar.transform, true).Select(problem => problem.kind),
+                Is.EqualTo(new[] { UploadChecks.ProblemKind.WrongSchema }), "The scene uploads the PC set.");
+            Assert.That(UploadChecks.GetProblemsAfterSelecting(setup, true), Is.Empty);
+        }
+
+        [Test]
+        public void GetProblemsAfterSelecting_StillReportsAReceiverOutsideTheDevices()
+        {
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            Platforms.SelectUploadedSet(device, false);
+            var stray = new GameObject("Stray");
+            stray.transform.SetParent(avatar.transform, false);
+            stray.AddComponent<VRCContactReceiver>().parameter = "bOSC/v2/Head/0/self";
+
+            var problems = UploadChecks.GetProblemsAfterSelecting(setup, true);
+
+            // The selected Quest set and the stray PC receiver would upload together; the message names the stray.
+            Assert.That(problems.Select(problem => problem.kind), Is.EqualTo(new[] { UploadChecks.ProblemKind.Mixed }));
+            Assert.That(problems[0].message, Does.Contain("Stray"));
+        }
+
+        [Test]
         public void AddDevice_ShowsTheMeshes()
         {
             GiveDefinitionMeshes();

@@ -40,6 +40,16 @@ namespace bHaptics.VRChatAvatar
             column.Add(extra);
         }
 
+        public new HelpBoxMessageType messageType
+        {
+            get => base.messageType;
+            set
+            {
+                base.messageType = value;
+                PlaceIcon();
+            }
+        }
+
         /// Move the icon back in front of the text: setting messageType
         /// re-inserts it through contentContainer, under the text.
         private void PlaceIcon()

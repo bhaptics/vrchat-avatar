@@ -347,7 +347,8 @@ namespace bHaptics.VRChatAvatar
             root.Q("body").SetEnabled(!isAsset);
         }
 
-        /// Show the build target's schema, and an error with a switch when a device uploads the other platform's set.
+        /// Show the build target's schema, and a message with a switch when a device uploads the other platform's set: an
+        /// error, or a note when NDMF selects the sets in the build.
         private void ShowPlatform()
         {
             var isMobile = Platforms.IsBuildTargetMobile();
@@ -355,20 +356,38 @@ namespace bHaptics.VRChatAvatar
             root.Q<InfoField>("build-target").text = isMobile ? $"{target} · Quest schema (v2m)" : $"{target} · PC schema (v2)";
 
             Show("platform-mismatch", Platforms.HasMismatch(setup, isMobile));
-            root.Q<MessageBox>("platform-mismatch").text =
-                $"Receivers are set up for {(isMobile ? "PC" : "Quest")}, but the build target is {target}, so the upload would carry the wrong schema. Uploads are blocked until you switch them.";
+            var mismatch = root.Q<MessageBox>("platform-mismatch");
+            var setFor = isMobile ? "PC" : "Quest";
+            if (Platforms.SelectsSetsInBuild())
+            {
+                mismatch.messageType = HelpBoxMessageType.Info;
+                mismatch.text = $"Receivers are set up for {setFor}, but the build target is {target}. NDMF switches them in the upload, so you don't have to.";
+                return;
+            }
+
+            mismatch.messageType = HelpBoxMessageType.Error;
+            mismatch.text = $"Receivers are set up for {setFor}, but the build target is {target}, so the upload would carry the wrong schema. Uploads are blocked until you switch them.";
         }
 
         /// Show what blocks the upload, one line each, as the build callback would report it; a set mismatch is left to
-        /// its own message and its switch.
+        /// its own message and its switch, or, under NDMF, to the build.
         private void ShowUploadProblems()
         {
             var isMobile = Platforms.IsBuildTargetMobile();
-            var mismatch = Platforms.HasMismatch(setup, isMobile);
-            var lines = UploadChecks.GetProblems(setup.transform, isMobile)
-                .Where(problem => !(mismatch && problem.kind == UploadChecks.ProblemKind.WrongSchema))
-                .Select(problem => problem.message)
-                .ToList();
+            List<UploadChecks.Problem> problems;
+            if (Platforms.SelectsSetsInBuild())
+            {
+                problems = UploadChecks.GetProblemsAfterSelecting(setup, isMobile);
+            }
+            else
+            {
+                var mismatch = Platforms.HasMismatch(setup, isMobile);
+                problems = UploadChecks.GetProblems(setup.transform, isMobile)
+                    .Where(problem => !(mismatch && problem.kind == UploadChecks.ProblemKind.WrongSchema))
+                    .ToList();
+            }
+
+            var lines = problems.Select(problem => problem.message).ToList();
             Show("upload-blocked", lines.Count > 0);
             root.Q<MessageBox>("upload-blocked").text = "Uploads are blocked: " + string.Join("\n", lines);
         }
