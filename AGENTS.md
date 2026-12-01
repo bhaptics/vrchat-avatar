@@ -36,8 +36,9 @@ but the OSC contract below. It is in early development.
   `package.json` lists AAC core and its VRChat extension.
 - NDMF is optional, and `package.json` doesn't list it. Its plugin lives in its own editor
   assembly, `com.bhaptics.vrchat-avatar.Editor.Ndmf`, and its tests in
-  `com.bhaptics.vrchat-avatar.Tests.Ndmf`; both compile only with NDMF `>=1.15.0 <2.0.0`
-  installed (`versionDefines`). On load the plugin sets `Platforms.BuildSelectsSets` to NDMF's
+  `com.bhaptics.vrchat-avatar.Tests.Ndmf`; both compile only with NDMF `>=1.15.0 <2.0.0-a`
+  installed (`versionDefines`; Unity orders prereleases as semver, so `-a` keeps 2.0 betas out).
+  On load the plugin sets `Platforms.BuildSelectsSets` to NDMF's
   Apply on Build setting.
 - Call out any change to `package.json`, `Packages/vpm-manifest.json` or `Packages/manifest.json`;
   it changes what gets installed.
