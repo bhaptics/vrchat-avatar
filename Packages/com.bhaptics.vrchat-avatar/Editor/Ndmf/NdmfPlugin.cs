@@ -9,7 +9,7 @@ using UnityEditor;
 namespace bHaptics.VRChatAvatar
 {
     /// Does to the avatar being built what Switch Receivers and Apply Indicators do. This assembly compiles only with
-    /// NDMF installed; NDMF's errors don't stop a build, so UploadCheckCallback still blocks.
+    /// NDMF installed. UploadCheckCallback still checks the avatar NDMF hands over.
     internal class NdmfPlugin : Plugin<NdmfPlugin>
     {
         public override string QualifiedName => "com.bhaptics.vrchat-avatar";
