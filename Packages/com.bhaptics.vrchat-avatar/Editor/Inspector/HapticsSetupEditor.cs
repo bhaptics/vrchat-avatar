@@ -97,7 +97,7 @@ namespace bHaptics.VRChatAvatar
             var plan = IndicatorPlanner.Plan(setup, Platforms.IsBuildTargetMobile());
             ShowSetupMessages();
             ShowPlatform();
-            ShowUploadProblems();
+            ShowUploadProblems(plan);
             ShowLegacy(plan);
             SyncRows();
             ShowAddDevice();
@@ -394,13 +394,18 @@ namespace bHaptics.VRChatAvatar
 
         /// Show what blocks the upload, one line each, as the build callback would report it; a set mismatch is left to
         /// its own message and its switch, or, under NDMF, to the build.
-        private void ShowUploadProblems()
+        private void ShowUploadProblems(IndicatorPlan plan)
         {
             var isMobile = Platforms.IsBuildTargetMobile();
             List<UploadChecks.Problem> problems;
             if (Platforms.SelectsSetsInBuild())
             {
-                problems = UploadChecks.GetProblemsAfterSelecting(setup, isMobile);
+                // The build writes the indicators too, and with them rebuilds the FX for the build target, unless
+                // something keeps it from that.
+                var rebuildsFx = plan.blockers.Count == 0 && !IsAacMissing(plan);
+                problems = UploadChecks.GetProblemsAfterSelecting(setup, isMobile)
+                    .Where(problem => !(rebuildsFx && problem.kind == UploadChecks.ProblemKind.FxSchema))
+                    .ToList();
             }
             else
             {
