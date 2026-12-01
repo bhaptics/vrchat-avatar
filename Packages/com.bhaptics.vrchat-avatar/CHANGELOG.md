@@ -21,6 +21,9 @@ to use this version.
   more than 16 contacts on Quest.
 - **Remove bHaptics from Avatar**, listing what it deletes first.
 - Warnings for what the legacy package left on the avatar and in the project.
+- With NDMF's Apply on Build on, uploads switch each device's receivers to the build target and
+  add the indicators to the avatar being built, so Switch Receivers and Apply Indicators aren't
+  needed and nothing is saved in the project.
 - An Avatar Optimizer asset description that keeps the receivers, and `ParameterExclusions.txt`
   for DexProtect.
 

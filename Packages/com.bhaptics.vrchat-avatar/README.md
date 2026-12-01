@@ -10,6 +10,8 @@ Full guide: [How to play VRChat with bHaptics](https://bhaptics.notion.site/How-
 - Unity 2022.3 and VRChat SDK - Avatars 3.10.0 or later
 - Animator As Code V1 - VRChat, for indicators. VCC installs it with bHaptics Avatar.
 - The bHaptics Player, running while you play
+- Optional: NDMF 1.15 or later, which Modular Avatar installs. With its **Apply on Build** on, as
+  it is by default, uploads switch the receivers and add the indicators for you.
 
 ## Install
 
@@ -23,6 +25,7 @@ Add the bHaptics listing to VCC or ALCOM (`https://vpm.bhaptics.com/index.json`)
 3. Open each device's row and adjust its **Offset** so the device sits where you wear it. **Show
    Mesh** shows the device model to help.
 4. Click **Apply Indicators** so the spots you're touched on light up, for you and for others.
+   With NDMF, skip this: the upload adds them.
 5. Upload as usual.
 
 Every change can be undone with Ctrl+Z.
@@ -31,21 +34,37 @@ Every change can be undone with Ctrl+Z.
 
 Each device carries receivers for both platforms, and the build target decides which set uploads.
 After you switch the build target, click **Switch Receivers**; uploads are blocked until you do.
+With NDMF, the upload switches them for you.
 On Quest, VRChat allows at most 16 contacts that aren't Local Only.
 
 Indicators don't show on Quest yet; we're looking into showing them there. The Quest build still
 carries their synced parameters: VRChat matches synced parameters between the PC and Quest builds
 by position, so leaving them out would shift the ones after them and put your other parameters
 out of step. To free those bits on both builds, turn **Show Indicator** off for the device.
+Whenever you turn an indicator on or off, upload both builds again so they stay in step.
+
+## With Modular Avatar or VRCFury
+
+bHaptics Avatar works alongside both. The bHaptics Player reads only the original parameter
+names, so keep them out of these tools' renaming; the inspector blocks the upload if a receiver
+was renamed.
+
+- Modular Avatar: in an MA Parameters component above the devices, don't remap or auto-rename
+  `bOSC/` and `bHaptics/` parameters.
+- VRCFury: if a device sits under a Full Controller, add `bOSC/*` and `bHaptics/*` to its Global
+  Parameters.
+
+Avatar Optimizer's Trace and Optimize keeps the receivers: the package ships the description it
+needs.
 
 ## Moving from the legacy package
 
 Avatars set up with the legacy package (1.x–2.x) need to be set up again. The inspector lists
 what the legacy package left behind; delete all of it, or bHaptics may malfunction. Delete the
 receivers **Select Receivers** picks and the `Assets/bHapticsOSC` folder, then click **Apply
-Indicators** to take the legacy layers out of the FX. If the legacy
-guide had you import Animator As Code into `Assets`, delete that folder too unless another tool
-uses it.
+Indicators** to take the legacy layers out of the FX; with NDMF, uploads leave them out. If the
+legacy guide had you import Animator As Code into `Assets`, delete that folder too unless another
+tool uses it.
 
 ## What Apply Indicators changes
 
@@ -55,6 +74,10 @@ takes one synced parameter bit; Apply refuses to take the avatar past VRChat's 2
 
 An avatar without an Expressions Menu of its own gets an empty one, since the VRChat SDK won't
 upload Expression Parameters without a menu. It replaces VRChat's default emotes.
+
+With NDMF there's nothing to apply: each upload writes the indicators into the avatar it builds
+and saves nothing in your project. When something keeps it from that, such as going past 256
+bits, the upload goes ahead without the indicators and the inspector says why.
 
 ## Removing
 
