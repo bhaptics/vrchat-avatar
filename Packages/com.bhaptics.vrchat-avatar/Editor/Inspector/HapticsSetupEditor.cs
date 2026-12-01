@@ -177,7 +177,8 @@ namespace bHaptics.VRChatAvatar
             root.Q<Label>("legacy-receivers").text = $"• {receivers} receivers with bHaptics addresses aren't part of a device here. Delete the ones the legacy package left.";
             Show("legacy-fx", layers > 0);
             root.Q<Label>("legacy-fx").text = $"• {layers} layers in the FX. Apply Indicators removes them.";
-            if (Platforms.SelectsSetsInBuild())
+            // The build takes them out wherever Apply could, whether or not it adds the indicators.
+            if (Platforms.SelectsSetsInBuild() && !plan.fxUneditable)
             {
                 root.Q<Label>("legacy-fx").text = $"• {layers} layers in the FX. NDMF leaves them out of the upload.";
             }
@@ -229,7 +230,7 @@ namespace bHaptics.VRChatAvatar
             }
 
             var isMobile = Platforms.IsBuildTargetMobile();
-            var aacMissing = IsAacMissing(plan);
+            var aacMissing = plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null;
             var inBuild = Platforms.SelectsSetsInBuild();
 
             var bar = root.Q<ProgressBar>("bits-bar");
@@ -260,11 +261,6 @@ namespace bHaptics.VRChatAvatar
 
             root.Q<Label>("apply-status").text = plan.IsUpToDate ? "Up to date" : "Not applied";
             root.Q<Button>("apply").SetEnabled(!plan.IsUpToDate && plan.blockers.Count == 0 && !aacMissing);
-        }
-
-        private static bool IsAacMissing(IndicatorPlan plan)
-        {
-            return plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null;
         }
 
         private void FillApplyLines(IndicatorPlan plan)
@@ -400,9 +396,9 @@ namespace bHaptics.VRChatAvatar
             List<UploadChecks.Problem> problems;
             if (Platforms.SelectsSetsInBuild())
             {
-                // The build writes the indicators too, and with them rebuilds the FX for the build target, unless
-                // something keeps it from that.
-                var rebuildsFx = plan.blockers.Count == 0 && !IsAacMissing(plan);
+                // The build rebuilds the FX for the build target wherever Apply could edit it, even when it leaves
+                // the indicators out.
+                var rebuildsFx = !plan.fxUneditable;
                 problems = UploadChecks.GetProblemsAfterSelecting(setup, isMobile)
                     .Where(problem => !(rebuildsFx && problem.kind == UploadChecks.ProblemKind.FxSchema))
                     .ToList();
