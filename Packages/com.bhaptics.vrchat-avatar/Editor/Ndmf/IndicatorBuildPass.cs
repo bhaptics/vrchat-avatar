@@ -14,10 +14,16 @@ namespace bHaptics.VRChatAvatar
     /// FX NDMF holds for every plugin, the Bools into a copy of the Expression Parameters in memory.
     internal static class IndicatorBuildPass
     {
-        /// Each setup's plan, made in FirstChance and carried out in Generating.
+        /// What the build does for one setup, decided in FirstChance and carried out in Generating.
+        private class Work
+        {
+            public IndicatorPlan plan;
+            public IndicatorPlan fallback; // when something blocks the plan: the Bools without layers
+        }
+
         private class Plans
         {
-            public readonly Dictionary<HapticsSetup, IndicatorPlan> bySetup = new();
+            public readonly Dictionary<HapticsSetup, Work> bySetup = new();
         }
 
         /// Plan while the avatar being built is still what the inspector sees. Once a plugin has committed NDMF's
@@ -28,13 +34,18 @@ namespace bHaptics.VRChatAvatar
             var plans = context.GetState<Plans>().bySetup;
             foreach (var setup in context.AvatarRootObject.GetComponentsInChildren<HapticsSetup>(true))
             {
-                var plan = IndicatorPlanner.Plan(setup, isMobile);
-                if (plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
+                var work = new Work { plan = IndicatorPlanner.Plan(setup, isMobile) };
+                if (work.plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
                 {
-                    plan.blockers.Add(IndicatorApplier.AacMissing);
+                    work.plan.blockers.Add(IndicatorApplier.AacMissing);
                 }
 
-                plans[setup] = plan;
+                if (work.plan.blockers.Count > 0)
+                {
+                    work.fallback = IndicatorPlanner.PlanBoolsOnly(setup, isMobile);
+                }
+
+                plans[setup] = work;
             }
         }
 
@@ -51,15 +62,34 @@ namespace bHaptics.VRChatAvatar
             }
         }
 
-        private static void Write(AnimatorServicesContext animators, HapticsSetup setup, IndicatorPlan plan)
+        private static void Write(AnimatorServicesContext animators, HapticsSetup setup, Work work)
         {
-            if (plan.blockers.Count > 0)
+            var descriptor = setup.GetComponent<VRCAvatarDescriptor>();
+            if (work.plan.blockers.Count == 0)
             {
-                LeaveOutIndicators(setup, plan);
+                WriteFx(animators, work.plan, setup.transform);
+                WriteParameters(descriptor, work.plan);
                 return;
             }
 
-            // Ours are written again in every build, so a layer edited in the FX never uploads.
+            LeaveOutIndicators(setup, work.plan);
+            // Ours still come out of the FX wherever Apply could edit it, so no other schema is left behind, and the Bools
+            // go in as a Quest build declares them, so a PC build missing only its layers keeps their positions.
+            if (descriptor != null && !work.fallback.fxUneditable)
+            {
+                WriteFx(animators, work.fallback, setup.transform);
+            }
+
+            if (work.fallback.blockers.Count == 0)
+            {
+                WriteParameters(descriptor, work.fallback);
+            }
+        }
+
+        /// Write our layers into the FX again, so a layer edited in the FX never uploads, and drop the parameters plan
+        /// takes out.
+        private static void WriteFx(AnimatorServicesContext animators, IndicatorPlan plan, Transform avatarRoot)
+        {
             var fx = animators.ControllerContext.Controllers[VRCAvatarDescriptor.AnimLayerType.FX];
             var writeDefaults = GetWriteDefaults(fx);
             // RemoveLayer misses the layers NDMF cloned from the slot, which it files without a priority.
@@ -68,12 +98,7 @@ namespace bHaptics.VRChatAvatar
             fx.Parameters = fx.Parameters.RemoveRange(plan.fxParametersToRemove.Concat(plan.fxParametersToRetype));
             if (plan.layers.Count > 0)
             {
-                AddLayers(animators, fx, plan, setup.transform, writeDefaults);
-            }
-
-            if (plan.ChangesParameters)
-            {
-                WriteParameters(setup.GetComponent<VRCAvatarDescriptor>(), plan);
+                AddLayers(animators, fx, plan, avatarRoot, writeDefaults);
             }
         }
 
@@ -122,6 +147,11 @@ namespace bHaptics.VRChatAvatar
         /// menu when the plan needs one; NDMF saves both with the build.
         private static void WriteParameters(VRCAvatarDescriptor descriptor, IndicatorPlan plan)
         {
+            if (!plan.ChangesParameters)
+            {
+                return;
+            }
+
             var source = IndicatorPlanner.GetSourceParameters(plan);
             var parameters = Object.Instantiate(source);
             parameters.name = source.name;

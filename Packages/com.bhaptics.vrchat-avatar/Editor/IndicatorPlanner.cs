@@ -26,16 +26,23 @@ namespace bHaptics.VRChatAvatar
         /// synced parameters across platforms by position.
         public static IndicatorPlan Plan(HapticsSetup setup, bool isMobile)
         {
-            return Plan(setup, isMobile, false);
+            return Plan(setup, isMobile, false, false);
+        }
+
+        /// Plan the Bools without the layers, as every Quest build does. A build falls back to this when its layers
+        /// can't be written, so the Bools keep their positions on both platforms and ours still come out of the FX.
+        internal static IndicatorPlan PlanBoolsOnly(HapticsSetup setup, bool isMobile)
+        {
+            return Plan(setup, isMobile, false, true);
         }
 
         /// Plan taking every bHaptics layer, FX parameter and Bool out, as Remove bHaptics from Avatar does.
         public static IndicatorPlan PlanRemoval(HapticsSetup setup)
         {
-            return Plan(setup, Platforms.IsBuildTargetMobile(), true);
+            return Plan(setup, Platforms.IsBuildTargetMobile(), true, false);
         }
 
-        private static IndicatorPlan Plan(HapticsSetup setup, bool isMobile, bool removing)
+        private static IndicatorPlan Plan(HapticsSetup setup, bool isMobile, bool removing, bool boolsOnly)
         {
             var plan = new IndicatorPlan();
             var descriptor = setup.GetComponent<VRCAvatarDescriptor>();
@@ -64,8 +71,8 @@ namespace bHaptics.VRChatAvatar
                     continue;
                 }
 
-                // Quest only declares the Bools, so it doesn't need the PC indicator, which a Quest build has removed by now.
-                if (isMobile)
+                // Without layers only the Bools are declared, and they come from the definition, not the PC indicator.
+                if (isMobile || boolsOnly)
                 {
                     bools.AddRange(device.definition.pc.Select(Indicators.GetParameterName));
                     continue;

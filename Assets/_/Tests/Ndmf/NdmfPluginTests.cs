@@ -145,6 +145,53 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void ProcessAvatar_PastTheBitLimit_StillTakesOursOutOfTheFx()
+        {
+            var isMobile = IsBuildTargetMobile();
+            AddDevice(definition);
+            var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            parameters.parameters = Enumerable.Range(0, 32)
+                .Select(i => new VRCExpressionParameters.Parameter { name = $"Mine {i}", valueType = VRCExpressionParameters.ValueType.Int, networkSynced = true }).ToArray();
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
+            // What an earlier Apply for the other platform and the legacy package leave in the FX.
+            var otherSchema = isMobile ? "bOSC/v2/Head/0/self" : "bOSC/v2m/Head/0/self";
+            var original = AnimatorController.CreateAnimatorControllerAtPath(FxPath);
+            original.AddLayer(Bool);
+            original.AddLayer("bHapticsOSC__Head");
+            // A state each, so Modular Avatar doesn't prune them as empty layers.
+            original.layers[1].stateMachine.AddState("Stale");
+            original.layers[2].stateMachine.AddState("Stale");
+            original.AddParameter(otherSchema, AnimatorControllerParameterType.Float);
+            GiveFx(original);
+            LogAssert.Expect(LogType.Warning, new Regex("Indicators were left out of the upload"));
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            var fx = IndicatorPlanner.FindFx(descriptor);
+            Assert.That(fx.layers.Select(l => l.name), Has.None.StartWith("bHaptics"));
+            Assert.That(fx.parameters.Select(p => p.name), Has.None.EqualTo(otherSchema));
+            Assert.That(UploadChecks.GetProblems(avatar.transform, isMobile).Select(p => p.kind), Has.None.EqualTo(UploadChecks.ProblemKind.FxSchema));
+        }
+
+        [Test]
+        public void ProcessAvatar_WhenOnlyTheLayersCantBeWritten_StillDeclaresTheBools()
+        {
+            var isMobile = IsBuildTargetMobile();
+            var device = AddDevice(definition);
+            Object.DestroyImmediate(device.pcIndicatorObject);
+            if (!isMobile)
+            {
+                LogAssert.Expect(LogType.Warning, new Regex("Indicators were left out of the upload"));
+            }
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name), Does.Contain(Bool));
+            Assert.That(IndicatorPlanner.FindFx(descriptor).layers.Select(l => l.name), Has.None.StartWith("bHaptics/"));
+        }
+
+        [Test]
         public void ProcessAvatar_KeepsWhatAUserLayerReads()
         {
             AddDevice(definition);

@@ -170,6 +170,18 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void BoolsOnly_OnPc_DeclaresTheBoolsWithoutThePcIndicator()
+        {
+            Object.DestroyImmediate(device.pcIndicatorObject);
+
+            var plan = IndicatorPlanner.PlanBoolsOnly(setup, false);
+
+            Assert.That(plan.blockers, Is.Empty);
+            Assert.That(plan.layers, Is.Empty);
+            Assert.That(plan.bools, Is.EqualTo(Bools));
+        }
+
+        [Test]
         public void OnQuest_DeclaresTheBoolsWithoutThePcIndicator()
         {
             Object.DestroyImmediate(device.pcIndicatorObject);
