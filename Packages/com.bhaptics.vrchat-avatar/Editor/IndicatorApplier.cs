@@ -257,12 +257,20 @@ namespace bHaptics.VRChatAvatar
             return tree.children.SelectMany(c => Expand(c.motion)).Prepend(motion);
         }
 
-        /// Copy the slot's parameters, or VRChat's defaults. Ours are fixed in place and new Bools go at the end, so
-        /// every other parameter keeps its position.
+        /// Copy the slot's parameters, or VRChat's defaults, and write our Bools into the copy.
         private static VRCExpressionParameters WriteParameters(IndicatorPlan plan, string avatarName, DateTime time)
         {
             var source = IndicatorPlanner.GetSourceParameters(plan);
             var parameters = GeneratedAssets.Copy(source, plan.parameters != null ? source.name : $"{avatarName}_Parameters", time);
+            WriteBools(plan, parameters);
+            EditorUtility.SetDirty(parameters);
+            return parameters;
+        }
+
+        /// Fix, remove and add our Bools in parameters, a copy of the plan's source. Ours are fixed in place and new
+        /// Bools go at the end, so every other parameter keeps its position.
+        internal static void WriteBools(IndicatorPlan plan, VRCExpressionParameters parameters)
+        {
             foreach (var parameter in parameters.parameters.Where(p => plan.boolsToFix.Contains(p.name)))
             {
                 parameter.valueType = VRCExpressionParameters.ValueType.Bool;
@@ -281,8 +289,6 @@ namespace bHaptics.VRChatAvatar
                     saved = false, // the SDK's default is true
                 }))
                 .ToArray();
-            EditorUtility.SetDirty(parameters);
-            return parameters;
         }
 
         /// Copy VRChat's default menu, pointed at parameters.
