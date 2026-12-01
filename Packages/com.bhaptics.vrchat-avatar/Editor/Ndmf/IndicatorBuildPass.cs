@@ -1,0 +1,119 @@
+using System.Linq;
+using nadena.dev.ndmf;
+using nadena.dev.ndmf.animator;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Avatars.ScriptableObjects;
+
+namespace bHaptics.VRChatAvatar
+{
+    /// Does to the avatar being built what Apply Indicators does to the assets, saving nothing: the layers go into the
+    /// FX NDMF holds for every plugin, the Bools into a copy of the Expression Parameters in memory.
+    internal static class IndicatorBuildPass
+    {
+        internal static void Run(BuildContext context)
+        {
+            var isMobile = Platforms.IsBuildTargetMobile();
+            foreach (var setup in context.AvatarRootObject.GetComponentsInChildren<HapticsSetup>(true))
+            {
+                Write(context.Extension<AnimatorServicesContext>(), setup, isMobile);
+            }
+        }
+
+        private static void Write(AnimatorServicesContext animators, HapticsSetup setup, bool isMobile)
+        {
+            // The FX slot is read as it is in the scene; before Generating, plugins have only cloned it.
+            var plan = IndicatorPlanner.Plan(setup, isMobile);
+            if (plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
+            {
+                plan.blockers.Add(IndicatorApplier.AacMissing);
+            }
+
+            if (plan.blockers.Count > 0)
+            {
+                LeaveOutIndicators(setup, plan);
+                return;
+            }
+
+            // Ours are written again in every build, so a layer edited in the FX never uploads.
+            var fx = animators.ControllerContext.Controllers[VRCAvatarDescriptor.AnimLayerType.FX];
+            var writeDefaults = GetWriteDefaults(fx);
+            foreach (var layer in fx.Layers.Where(l => IndicatorApplier.IsOurs(l.Name)).ToList())
+            {
+                fx.RemoveLayer(layer);
+            }
+
+            fx.Parameters = fx.Parameters.RemoveRange(plan.fxParametersToRemove.Concat(plan.fxParametersToRetype));
+            if (plan.layers.Count > 0)
+            {
+                AddLayers(animators, fx, plan, setup.transform, writeDefaults);
+            }
+
+            if (plan.ChangesParameters)
+            {
+                WriteParameters(setup.GetComponent<VRCAvatarDescriptor>(), plan);
+            }
+        }
+
+        /// Without their layers the indicators would upload lit for everyone, so they don't upload at all.
+        private static void LeaveOutIndicators(HapticsSetup setup, IndicatorPlan plan)
+        {
+            Debug.LogWarning($"[bHaptics] Indicators were left out of the upload: {string.Join(" ", plan.blockers)}", setup);
+            foreach (var device in setup.devices)
+            {
+                // A device of another avatar still points at the originals.
+                if (device.pcIndicatorObject != null && device.pcIndicatorObject.transform.IsChildOf(setup.transform))
+                {
+                    Object.DestroyImmediate(device.pcIndicatorObject);
+                }
+            }
+        }
+
+        /// Write the layers with AAC into a controller in memory, then move them and their parameters into fx.
+        private static void AddLayers(AnimatorServicesContext animators, VirtualAnimatorController fx, IndicatorPlan plan, Transform avatarRoot, bool writeDefaults)
+        {
+            var written = new AnimatorController();
+            // The writer follows the type the FX declares IsLocal with.
+            if (fx.Parameters.TryGetValue(IndicatorPlanner.IsLocal, out var isLocal))
+            {
+                written.AddParameter(IndicatorPlanner.IsLocal, isLocal.type);
+            }
+
+            IndicatorApplier.LayerWriter(written, plan.layers, avatarRoot, writeDefaults);
+            var clone = animators.ControllerContext.Clone(written);
+            fx.Parameters = fx.Parameters.SetItems(clone.Parameters.Where(p => !fx.Parameters.ContainsKey(p.Key)));
+            foreach (var layer in clone.Layers.ToList())
+            {
+                fx.AddLayer(LayerPriority.Default, layer);
+            }
+        }
+
+        /// Returns the Write Defaults most of the FX's own states use, as Apply does; off when it has none.
+        private static bool GetWriteDefaults(VirtualAnimatorController fx)
+        {
+            var states = fx.Layers.Where(l => !IndicatorApplier.IsOurs(l.Name) && l.StateMachine != null)
+                .SelectMany(l => l.StateMachine.States).Select(s => s.State).Where(s => s != null).ToList();
+            return states.Count(s => s.WriteDefaultValues) > states.Count / 2f;
+        }
+
+        /// Point descriptor at a copy of the parameters in memory with our Bools, and at a copy of VRChat's default
+        /// menu when the plan needs one; NDMF saves both with the build.
+        private static void WriteParameters(VRCAvatarDescriptor descriptor, IndicatorPlan plan)
+        {
+            var source = IndicatorPlanner.GetSourceParameters(plan);
+            var parameters = Object.Instantiate(source);
+            parameters.name = source.name;
+            IndicatorApplier.WriteBools(plan, parameters);
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
+            if (plan.copiesDefaultMenu)
+            {
+                var menu = Object.Instantiate(AssetDatabase.LoadAssetAtPath<VRCExpressionsMenu>(IndicatorPlanner.DefaultMenuPath));
+                menu.Parameters = parameters;
+                descriptor.expressionsMenu = menu;
+            }
+        }
+    }
+}

@@ -1,17 +1,26 @@
+using System.Linq;
+using System.Text.RegularExpressions;
 using nadena.dev.ndmf;
 using nadena.dev.ndmf.config;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
+using UnityEngine.TestTools;
 using VRC.Dynamics;
 using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Avatars.ScriptableObjects;
 
 namespace bHaptics.VRChatAvatar.Tests
 {
     /// The NDMF plugin through NDMF's own processing, on a non-Humanoid avatar. This assembly compiles only with NDMF.
     public class NdmfPluginTests
     {
+        private const string FxPath = "Assets/_/Tests/Ndmf/NdmfPluginTests.controller";
+        private const string Bool = "bHaptics/Head/0";
+
         private GameObject avatar;
+        private VRCAvatarDescriptor descriptor;
         private HapticsSetup setup;
         private DeviceDefinition definition;
 
@@ -19,13 +28,15 @@ namespace bHaptics.VRChatAvatar.Tests
         public void SetUp()
         {
             avatar = new GameObject("Avatar");
-            avatar.AddComponent<VRCAvatarDescriptor>();
+            descriptor = avatar.AddComponent<VRCAvatarDescriptor>();
             setup = avatar.AddComponent<HapticsSetup>();
             definition = ScriptableObject.CreateInstance<DeviceDefinition>();
             definition.displayName = "Test";
             definition.bone = HumanBodyBones.Head;
             definition.pc = new[] { CreateNode("bOSC/v2/Head/0") };
             definition.quest = new[] { CreateNode("bOSC/v2m/Head/0") };
+            // Head_0 is one of the shipped Head indicator's bones.
+            definition.pcIndicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
         }
 
         [TearDown]
@@ -38,6 +49,8 @@ namespace bHaptics.VRChatAvatar.Tests
             {
                 Object.DestroyImmediate(definition);
             }
+
+            AssetDatabase.DeleteAsset(FxPath);
         }
 
         [Test]
@@ -74,6 +87,76 @@ namespace bHaptics.VRChatAvatar.Tests
             {
                 Config.ApplyOnBuild = applyOnBuild;
             }
+        }
+
+        [Test]
+        public void ProcessAvatar_WritesTheIndicatorsIntoTheBuild_SavesNothingInTheProject()
+        {
+            var isMobile = IsBuildTargetMobile();
+            AddDevice();
+            var generated = GetGenerated();
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            var fx = IndicatorPlanner.FindFx(descriptor);
+            Assert.That(fx.layers.Select(l => l.name).Where(n => n.StartsWith("bHaptics/")), Is.EqualTo(isMobile ? new string[0] : new[] { Bool }));
+            Assert.That(fx.parameters.Any(p => p.name == "bOSC/v2/Head/0/self" && p.type == AnimatorControllerParameterType.Float), Is.EqualTo(!isMobile));
+            Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name), Does.Contain(Bool));
+            Assert.That(GetGenerated(), Is.EqualTo(generated));
+        }
+
+        [Test]
+        public void ProcessAvatar_ReplacesOurLayersInTheFx_LeavesTheAssetAlone()
+        {
+            var isMobile = IsBuildTargetMobile();
+            AddDevice();
+            var original = AnimatorController.CreateAnimatorControllerAtPath(FxPath);
+            original.AddLayer(Bool);
+            descriptor.customizeAnimationLayers = true;
+            descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = original } };
+            // NDMF writes into both arrays; the descriptor's editor fills them on a real avatar.
+            descriptor.specialAnimationLayers = new VRCAvatarDescriptor.CustomAnimLayer[0];
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            var fx = IndicatorPlanner.FindFx(descriptor);
+            Assert.That(fx.layers.Count(l => l.name == Bool), Is.EqualTo(isMobile ? 0 : 1));
+            Assert.That(original.layers.Select(l => l.name), Is.EqualTo(new[] { "Base Layer", Bool }));
+        }
+
+        [Test]
+        public void ProcessAvatar_PastTheBitLimit_LeavesTheIndicatorsOut()
+        {
+            var device = AddDevice();
+            var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            parameters.parameters = Enumerable.Range(0, 32)
+                .Select(i => new VRCExpressionParameters.Parameter { name = $"Mine {i}", valueType = VRCExpressionParameters.ValueType.Int, networkSynced = true }).ToArray();
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
+            LogAssert.Expect(LogType.Warning, new Regex("Indicators were left out of the upload"));
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            Assert.That(device.pcIndicatorObject == null, Is.True);
+            Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name), Has.None.StartWith("bHaptics/"));
+            var fx = IndicatorPlanner.FindFx(descriptor);
+            Assert.That(fx == null || fx.layers.All(l => !l.name.StartsWith("bHaptics/")), Is.True);
+        }
+
+        /// Add a device with the other platform's set selected, so the NDMF pass has to switch it.
+        private HapticDevice AddDevice()
+        {
+            var device = DeviceBuilder.CreateDevice(avatar.transform, definition);
+            setup.devices.Add(device);
+            Platforms.SelectUploadedSet(device, !IsBuildTargetMobile());
+            return device;
+        }
+
+        private static string[] GetGenerated()
+        {
+            return AssetDatabase.IsValidFolder(GeneratedAssets.Folder)
+                ? AssetDatabase.FindAssets("", new[] { GeneratedAssets.Folder }).Select(AssetDatabase.GUIDToAssetPath).ToArray()
+                : new string[0];
         }
 
         /// Read the build target here rather than through Platforms, so the tests don't check Platforms with itself.

@@ -1,5 +1,6 @@
 using bHaptics.VRChatAvatar;
 using nadena.dev.ndmf;
+using nadena.dev.ndmf.animator;
 using nadena.dev.ndmf.config;
 using UnityEditor;
 
@@ -7,7 +8,7 @@ using UnityEditor;
 
 namespace bHaptics.VRChatAvatar
 {
-    /// Does to the avatar being built what Switch Receivers does in the scene. This assembly compiles only with
+    /// Does to the avatar being built what Switch Receivers and Apply Indicators do. This assembly compiles only with
     /// NDMF installed; NDMF's errors don't stop a build, so UploadCheckCallback still blocks.
     internal class NdmfPlugin : Plugin<NdmfPlugin>
     {
@@ -32,6 +33,10 @@ namespace bHaptics.VRChatAvatar
                     Platforms.SelectUploadedSets(setup, isMobile);
                 }
             });
+
+            // Before Modular Avatar merges its animators in Transforming; VRCFury merges after NDMF's phases.
+            InPhase(BuildPhase.Generating).WithRequiredExtension(typeof(AnimatorServicesContext),
+                seq => seq.Run("Write indicators", IndicatorBuildPass.Run));
         }
     }
 }
