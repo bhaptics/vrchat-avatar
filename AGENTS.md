@@ -203,11 +203,17 @@ Rules any design has to keep:
   ORs all its receivers.
   When the avatar's synced parameters would pass 256
   bits, Apply refuses and asks the user to turn indicators off.
-  With NDMF's Apply on Build on, an NDMF pass in Generating, before Modular Avatar merges its
-  animators, does Apply's work on the avatar being built: it writes our layers into NDMF's FX
-  again every build (AAC writes them into a controller in memory, and NDMF clones them in) and the
-  Bools into a copy of the Expression Parameters in memory, so nothing is saved in the project.
-  Where Apply would refuse, the build leaves the indicators out rather than upload them lit.
+  With NDMF's Apply on Build on, the build does Apply's work on the avatar being built, for the
+  setup on the avatar root only. It plans in FirstChance, while the FX is still the one the
+  inspector sees (NDMF empties a committed FX when it reopens it, and Modular Avatar commits in
+  Resolving), and writes in Generating, before Modular Avatar merges its animators: our layers
+  into NDMF's FX again every build (AAC writes them into a controller in memory, and NDMF clones
+  them in) and the Bools into a copy of the Expression Parameters in memory, so nothing is saved
+  in the project. NDMF's `RemoveLayer` misses the layers it cloned from the slot; use
+  `RemoveLayers`. Where Apply would refuse, the build leaves the indicators out rather than upload
+  them lit, but still takes our and legacy layers out of the FX, and still declares the Bools when
+  only the layers can't be written. An MA Merge Animator that replaces the FX drops our layers,
+  and the 256-bit check doesn't see parameters MA adds later; the README lists both.
 - **Inspector.** UI Toolkit, with the layout in UXML/USS; code only shows, hides and fills it.
   Unity draws the component header and its ⋮ menu: we can only append items
   (`[MenuItem("CONTEXT/HapticsSetup/…")]`), and the ? icon comes from `[HelpURL]`. UI text is
