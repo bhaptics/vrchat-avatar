@@ -114,7 +114,8 @@ dependencies and works without NDMF.
 
 Scene changes (adding, removing or resetting a device, switching receiver sets) take effect at
 once and are recorded for Undo. Apply is only for the FX and Expression Parameters changes that
-indicators need.
+indicators need; with NDMF's Apply on Build on, the build makes them instead (see Indicators), and
+the inspector offers no Apply.
 
 Rules any design has to keep:
 - **References, not names.** Hold assets and scene objects by reference (object fields,
@@ -182,7 +183,8 @@ Rules any design has to keep:
   button that switches the sets at once. With NDMF's Apply on Build on, an NDMF pass in
   FirstChance switches them in the avatar being built, before NDMF removes EditorOnly objects;
   the inspector then shows a note instead, and lists upload problems as they'll be after the
-  pass. Either way, indicator layers for the new schema then go through Apply.
+  pass. Indicator layers for the new schema then go through Apply, or under NDMF through the
+  build.
 - **Node layout.** PC nodes follow the current products, which drive two contract nodes with one
   motor: the vest's rows 3 and 4 (12+16, 13+17, 14+18, 15+19, front and back) and the forearm's
   0+3, 1+4, 2+5. Each pair is one node holding both nodes' receivers, so older hardware still gets
@@ -201,6 +203,11 @@ Rules any design has to keep:
   ORs all its receivers.
   When the avatar's synced parameters would pass 256
   bits, Apply refuses and asks the user to turn indicators off.
+  With NDMF's Apply on Build on, an NDMF pass in Generating, before Modular Avatar merges its
+  animators, does Apply's work on the avatar being built: it writes our layers into NDMF's FX
+  again every build (AAC writes them into a controller in memory, and NDMF clones them in) and the
+  Bools into a copy of the Expression Parameters in memory, so nothing is saved in the project.
+  Where Apply would refuse, the build leaves the indicators out rather than upload them lit.
 - **Inspector.** UI Toolkit, with the layout in UXML/USS; code only shows, hides and fills it.
   Unity draws the component header and its ⋮ menu: we can only append items
   (`[MenuItem("CONTEXT/HapticsSetup/…")]`), and the ? icon comes from `[HelpURL]`. UI text is
