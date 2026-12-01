@@ -46,8 +46,8 @@ Whenever you turn an indicator on or off, upload both builds again so they stay 
 ## With Modular Avatar or VRCFury
 
 bHaptics Avatar works alongside both. The bHaptics Player reads only the original parameter
-names, so keep them out of these tools' renaming; the inspector blocks the upload if a receiver
-was renamed.
+names, so keep them out of these tools' renaming; bHaptics blocks the upload if a receiver was
+renamed.
 
 - Modular Avatar: in an MA Parameters component above the devices, don't remap or auto-rename
   `bOSC/` and `bHaptics/` parameters.
