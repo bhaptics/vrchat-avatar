@@ -162,7 +162,7 @@ namespace bHaptics.VRChatAvatar
             }
         }
 
-        private static bool IsEditorOnly(Component target, Transform avatarRoot)
+        internal static bool IsEditorOnly(Component target, Transform avatarRoot)
         {
             for (var current = target.transform; current != null; current = current.parent)
             {

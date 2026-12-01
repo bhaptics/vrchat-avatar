@@ -148,6 +148,28 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void ADeviceUnderEditorOnly_GetsNoIndicator()
+        {
+            device.deviceRoot.tag = "EditorOnly";
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.blockers, Is.Empty);
+            Assert.That(plan.bools, Is.Empty);
+        }
+
+        [Test]
+        public void ADeviceWhoseRootIsGone_GetsNoIndicator()
+        {
+            Object.DestroyImmediate(device.deviceRoot.gameObject);
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.blockers, Is.Empty);
+            Assert.That(plan.bools, Is.Empty);
+        }
+
+        [Test]
         public void OnQuest_DeclaresTheBoolsWithoutThePcIndicator()
         {
             Object.DestroyImmediate(device.pcIndicatorObject);

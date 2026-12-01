@@ -140,7 +140,15 @@ namespace bHaptics.VRChatAvatar
 
         private static bool HasIndicator(HapticsSetup setup, HapticDevice device)
         {
-            return device.definition != null && device.definition.pcIndicatorModel != null && device.showIndicator && setup.IsOnThisAvatar(device);
+            return device.definition != null && device.definition.pcIndicatorModel != null && device.showIndicator
+                && setup.IsOnThisAvatar(device) && Uploads(setup, device);
+        }
+
+        /// Returns false for a device whose root is gone or under an EditorOnly tag. It doesn't upload, so it gets no
+        /// indicator, and the inspector counts what a build writes.
+        private static bool Uploads(HapticsSetup setup, HapticDevice device)
+        {
+            return device.deviceRoot != null && !UploadChecks.IsEditorOnly(device.deviceRoot, setup.transform);
         }
 
         /// Get a layer per PC node of device, its bone matched through the model's bone order. Returns null when the
