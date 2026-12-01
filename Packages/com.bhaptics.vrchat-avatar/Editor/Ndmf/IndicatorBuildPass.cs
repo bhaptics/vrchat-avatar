@@ -62,10 +62,8 @@ namespace bHaptics.VRChatAvatar
             // Ours are written again in every build, so a layer edited in the FX never uploads.
             var fx = animators.ControllerContext.Controllers[VRCAvatarDescriptor.AnimLayerType.FX];
             var writeDefaults = GetWriteDefaults(fx);
-            foreach (var layer in fx.Layers.Where(l => IndicatorApplier.IsOurs(l.Name)).ToList())
-            {
-                fx.RemoveLayer(layer);
-            }
+            // RemoveLayer misses the layers NDMF cloned from the slot, which it files without a priority.
+            fx.RemoveLayers(l => IndicatorApplier.IsOurs(l.Name));
 
             fx.Parameters = fx.Parameters.RemoveRange(plan.fxParametersToRemove.Concat(plan.fxParametersToRetype));
             if (plan.layers.Count > 0)

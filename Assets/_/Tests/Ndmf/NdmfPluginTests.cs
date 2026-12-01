@@ -113,12 +113,15 @@ namespace bHaptics.VRChatAvatar.Tests
             AddDevice(definition);
             var original = AnimatorController.CreateAnimatorControllerAtPath(FxPath);
             original.AddLayer(Bool);
+            // A state, so Modular Avatar doesn't prune it as an empty layer.
+            original.layers[1].stateMachine.AddState("Stale");
             GiveFx(original);
 
             AvatarProcessor.ProcessAvatar(avatar);
 
             var fx = IndicatorPlanner.FindFx(descriptor);
             Assert.That(fx.layers.Count(l => l.name == Bool), Is.EqualTo(isMobile ? 0 : 1));
+            Assert.That(fx.layers.Where(l => l.name == Bool).SelectMany(l => l.stateMachine.states).Select(s => s.state.name), Is.EqualTo(isMobile ? new string[0] : new[] { "Off", "On" }));
             Assert.That(original.layers.Select(l => l.name), Is.EqualTo(new[] { "Base Layer", Bool }));
         }
 
