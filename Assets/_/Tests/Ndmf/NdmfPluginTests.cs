@@ -23,6 +23,7 @@ namespace bHaptics.VRChatAvatar.Tests
         private VRCAvatarDescriptor descriptor;
         private HapticsSetup setup;
         private DeviceDefinition definition;
+        private DeviceDefinition otherDefinition;
 
         [SetUp]
         public void SetUp()
@@ -30,13 +31,8 @@ namespace bHaptics.VRChatAvatar.Tests
             avatar = new GameObject("Avatar");
             descriptor = avatar.AddComponent<VRCAvatarDescriptor>();
             setup = avatar.AddComponent<HapticsSetup>();
-            definition = ScriptableObject.CreateInstance<DeviceDefinition>();
-            definition.displayName = "Test";
-            definition.bone = HumanBodyBones.Head;
-            definition.pc = new[] { CreateNode("bOSC/v2/Head/0") };
-            definition.quest = new[] { CreateNode("bOSC/v2m/Head/0") };
-            // Head_0 is one of the shipped Head indicator's bones.
-            definition.pcIndicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
+            definition = CreateDefinition(0);
+            otherDefinition = CreateDefinition(1);
         }
 
         [TearDown]
@@ -48,6 +44,11 @@ namespace bHaptics.VRChatAvatar.Tests
             if (definition != null)
             {
                 Object.DestroyImmediate(definition);
+            }
+
+            if (otherDefinition != null)
+            {
+                Object.DestroyImmediate(otherDefinition);
             }
 
             AssetDatabase.DeleteAsset(FxPath);
@@ -93,7 +94,7 @@ namespace bHaptics.VRChatAvatar.Tests
         public void ProcessAvatar_WritesTheIndicatorsIntoTheBuild_SavesNothingInTheProject()
         {
             var isMobile = IsBuildTargetMobile();
-            AddDevice();
+            AddDevice(definition);
             var generated = GetGenerated();
 
             AvatarProcessor.ProcessAvatar(avatar);
@@ -109,13 +110,10 @@ namespace bHaptics.VRChatAvatar.Tests
         public void ProcessAvatar_ReplacesOurLayersInTheFx_LeavesTheAssetAlone()
         {
             var isMobile = IsBuildTargetMobile();
-            AddDevice();
+            AddDevice(definition);
             var original = AnimatorController.CreateAnimatorControllerAtPath(FxPath);
             original.AddLayer(Bool);
-            descriptor.customizeAnimationLayers = true;
-            descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = original } };
-            // NDMF writes into both arrays; the descriptor's editor fills them on a real avatar.
-            descriptor.specialAnimationLayers = new VRCAvatarDescriptor.CustomAnimLayer[0];
+            GiveFx(original);
 
             AvatarProcessor.ProcessAvatar(avatar);
 
@@ -127,7 +125,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void ProcessAvatar_PastTheBitLimit_LeavesTheIndicatorsOut()
         {
-            var device = AddDevice();
+            var device = AddDevice(definition);
             var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
             parameters.parameters = Enumerable.Range(0, 32)
                 .Select(i => new VRCExpressionParameters.Parameter { name = $"Mine {i}", valueType = VRCExpressionParameters.ValueType.Int, networkSynced = true }).ToArray();
@@ -143,13 +141,56 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(fx == null || fx.layers.All(l => !l.name.StartsWith("bHaptics/")), Is.True);
         }
 
-        /// Add a device with the other platform's set selected, so the NDMF pass has to switch it.
-        private HapticDevice AddDevice()
+        [Test]
+        public void ProcessAvatar_KeepsWhatAUserLayerReads()
         {
-            var device = DeviceBuilder.CreateDevice(avatar.transform, definition);
+            AddDevice(definition);
+            // A receiver of this build's schema that no indicator reads, and a bHaptics/ parameter of the user's.
+            var receiver = IsBuildTargetMobile() ? "bOSC/v2m/Head/3/self" : "bOSC/v2/Head/3/self";
+            var original = AnimatorController.CreateAnimatorControllerAtPath(FxPath);
+            original.AddParameter(receiver, AnimatorControllerParameterType.Float);
+            original.AddParameter("bHaptics/Mine", AnimatorControllerParameterType.Bool);
+            var machine = original.layers[0].stateMachine;
+            var transition = machine.AddState("Idle").AddTransition(machine.AddState("Touched"));
+            transition.AddCondition(AnimatorConditionMode.Greater, 0.5f, receiver);
+            transition.AddCondition(AnimatorConditionMode.If, 0f, "bHaptics/Mine");
+            GiveFx(original);
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            Assert.That(IndicatorPlanner.FindFx(descriptor).parameters.Select(p => p.name), Does.Contain(receiver).And.Contain("bHaptics/Mine"));
+        }
+
+        [Test]
+        public void ProcessAvatar_LeavesOutOnlyAnEditorOnlyDevice()
+        {
+            var isMobile = IsBuildTargetMobile();
+            AddDevice(definition).deviceRoot.tag = "EditorOnly";
+            var shown = AddDevice(otherDefinition);
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            var fx = IndicatorPlanner.FindFx(descriptor);
+            Assert.That(fx.layers.Select(l => l.name).Where(n => n.StartsWith("bHaptics/")), Is.EqualTo(isMobile ? new string[0] : new[] { "bHaptics/Head/1" }));
+            Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name).Where(n => n.StartsWith("bHaptics/")), Is.EqualTo(new[] { "bHaptics/Head/1" }));
+            Assert.That(shown.pcIndicatorObject != null, Is.EqualTo(!isMobile));
+        }
+
+        /// Add a device with the other platform's set selected, so the NDMF pass has to switch it.
+        private HapticDevice AddDevice(DeviceDefinition of)
+        {
+            var device = DeviceBuilder.CreateDevice(avatar.transform, of);
             setup.devices.Add(device);
             Platforms.SelectUploadedSet(device, !IsBuildTargetMobile());
             return device;
+        }
+
+        private void GiveFx(AnimatorController fx)
+        {
+            descriptor.customizeAnimationLayers = true;
+            descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = fx } };
+            // NDMF writes into both arrays; the descriptor's editor fills them on a real avatar.
+            descriptor.specialAnimationLayers = new VRCAvatarDescriptor.CustomAnimLayer[0];
         }
 
         private static string[] GetGenerated()
@@ -164,6 +205,18 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             var target = EditorUserBuildSettings.activeBuildTarget;
             return target == BuildTarget.Android || target == BuildTarget.iOS;
+        }
+
+        private static DeviceDefinition CreateDefinition(int number)
+        {
+            var created = ScriptableObject.CreateInstance<DeviceDefinition>();
+            created.displayName = $"Test {number}";
+            created.bone = HumanBodyBones.Head;
+            created.pc = new[] { CreateNode($"bOSC/v2/Head/{number}") };
+            created.quest = new[] { CreateNode($"bOSC/v2m/Head/{number}") };
+            // Head_0 to Head_3 are the shipped Head indicator's bones.
+            created.pcIndicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
+            return created;
         }
 
         private static DeviceDefinition.Node CreateNode(string address)

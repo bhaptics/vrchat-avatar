@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using nadena.dev.ndmf;
 using nadena.dev.ndmf.animator;
@@ -13,24 +14,45 @@ namespace bHaptics.VRChatAvatar
     /// FX NDMF holds for every plugin, the Bools into a copy of the Expression Parameters in memory.
     internal static class IndicatorBuildPass
     {
-        internal static void Run(BuildContext context)
+        /// Each setup's plan, made in FirstChance and carried out in Generating.
+        private class Plans
+        {
+            public readonly Dictionary<HapticsSetup, IndicatorPlan> bySetup = new();
+        }
+
+        /// Plan while the avatar being built is still what the inspector sees. Once a plugin has committed NDMF's
+        /// animators, as Modular Avatar does in Resolving, the FX slot holds a copy NDMF empties when it reopens them.
+        internal static void Plan(BuildContext context)
         {
             var isMobile = Platforms.IsBuildTargetMobile();
+            var plans = context.GetState<Plans>().bySetup;
             foreach (var setup in context.AvatarRootObject.GetComponentsInChildren<HapticsSetup>(true))
             {
-                Write(context.Extension<AnimatorServicesContext>(), setup, isMobile);
+                var plan = IndicatorPlanner.Plan(setup, isMobile);
+                if (plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
+                {
+                    plan.blockers.Add(IndicatorApplier.AacMissing);
+                }
+
+                plans[setup] = plan;
             }
         }
 
-        private static void Write(AnimatorServicesContext animators, HapticsSetup setup, bool isMobile)
+        internal static void Write(BuildContext context)
         {
-            // The FX slot is read as it is in the scene; before Generating, plugins have only cloned it.
-            var plan = IndicatorPlanner.Plan(setup, isMobile);
-            if (plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
+            var animators = context.Extension<AnimatorServicesContext>();
+            foreach (var entry in context.GetState<Plans>().bySetup)
             {
-                plan.blockers.Add(IndicatorApplier.AacMissing);
+                // A setup under an EditorOnly object went with it in Resolving.
+                if (entry.Key != null)
+                {
+                    Write(animators, entry.Key, entry.Value);
+                }
             }
+        }
 
+        private static void Write(AnimatorServicesContext animators, HapticsSetup setup, IndicatorPlan plan)
+        {
             if (plan.blockers.Count > 0)
             {
                 LeaveOutIndicators(setup, plan);

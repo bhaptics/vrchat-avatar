@@ -32,11 +32,11 @@ namespace bHaptics.VRChatAvatar
                 {
                     Platforms.SelectUploadedSets(setup, isMobile);
                 }
-            });
+            }).Then.Run("Plan indicators", IndicatorBuildPass.Plan);
 
             // Before Modular Avatar merges its animators in Transforming; VRCFury merges after NDMF's phases.
             InPhase(BuildPhase.Generating).WithRequiredExtension(typeof(AnimatorServicesContext),
-                seq => seq.Run("Write indicators", IndicatorBuildPass.Run));
+                seq => seq.Run("Write indicators", IndicatorBuildPass.Write));
         }
     }
 }
