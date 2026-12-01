@@ -92,4 +92,9 @@ It lists what it will delete before it does anything.
   light lights them per pixel, so they look a little plainer than with Unity's Standard shader.
 - An Animator Override Controller in the FX slot isn't supported: Apply asks for an Animator
   Controller there.
+- A Modular Avatar Merge Animator that replaces the FX (Replace mode) drops the indicators' layers
+  with it, so the indicators show lit to everyone. Vibration still works.
+- The 256 synced parameter bits bHaptics checks don't include the ones other tools, such as Modular
+  Avatar, add during the upload. If those take the avatar past 256, the upload fails; turn **Show
+  Indicator** off for a device to free its bits.
 - On an avatar without a Humanoid rig, devices are placed at the avatar root.

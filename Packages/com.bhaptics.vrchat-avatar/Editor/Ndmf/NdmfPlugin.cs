@@ -35,7 +35,8 @@ namespace bHaptics.VRChatAvatar
                 }
             }).Then.Run("Plan indicators", IndicatorBuildPass.Plan);
 
-            // Before Modular Avatar merges its animators in Transforming; VRCFury merges after NDMF's phases.
+            // Before Modular Avatar merges its animators in Transforming, so an MA FX in Replace mode drops our layers.
+            // VRCFury merges after NDMF's phases.
             InPhase(BuildPhase.Generating).WithRequiredExtension(typeof(AnimatorServicesContext),
                 seq => seq.Run("Write indicators", IndicatorBuildPass.Write));
         }
