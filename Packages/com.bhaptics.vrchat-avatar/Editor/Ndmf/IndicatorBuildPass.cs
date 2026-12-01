@@ -133,14 +133,16 @@ namespace bHaptics.VRChatAvatar
         private static void AddLayers(AnimatorServicesContext animators, VirtualAnimatorController fx, IndicatorPlan plan, Transform avatarRoot, bool writeDefaults)
         {
             var written = new AnimatorController();
-            // The writer follows the type the FX declares IsLocal with.
+            // The writer follows the type the FX declares IsLocal with. The setter, unlike AddParameter, records no Undo.
             if (fx.Parameters.TryGetValue(IndicatorPlanner.IsLocal, out var isLocal))
             {
-                written.AddParameter(IndicatorPlanner.IsLocal, isLocal.type);
+                written.parameters = new[] { new AnimatorControllerParameter { name = IndicatorPlanner.IsLocal, type = isLocal.type } };
             }
 
             IndicatorApplier.LayerWriter(written, plan.layers, avatarRoot, writeDefaults);
+            // NDMF clones what it needs, so the controller in memory can go.
             var clone = animators.ControllerContext.Clone(written);
+            Object.DestroyImmediate(written);
             fx.Parameters = fx.Parameters.SetItems(clone.Parameters.Where(p => !fx.Parameters.ContainsKey(p.Key)));
             foreach (var layer in clone.Layers.ToList())
             {
