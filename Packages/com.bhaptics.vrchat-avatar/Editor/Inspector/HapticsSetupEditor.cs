@@ -177,6 +177,11 @@ namespace bHaptics.VRChatAvatar
             root.Q<Label>("legacy-receivers").text = $"• {receivers} receivers with bHaptics addresses aren't part of a device here. Delete the ones the legacy package left.";
             Show("legacy-fx", layers > 0);
             root.Q<Label>("legacy-fx").text = $"• {layers} layers in the FX. Apply Indicators removes them.";
+            if (Platforms.SelectsSetsInBuild())
+            {
+                root.Q<Label>("legacy-fx").text = $"• {layers} layers in the FX. NDMF leaves them out of the upload.";
+            }
+
             Show("legacy-folder", folder != null);
             root.Q<Label>("legacy-folder").text = $"• {folder} is still in the project. Delete it.";
             Show("legacy-buttons", receivers > 0);
@@ -212,6 +217,7 @@ namespace bHaptics.VRChatAvatar
         }
 
         /// Show what Apply Indicators would change for the build target, what blocks it, and the synced bits it leaves.
+        /// Under NDMF the upload writes the indicators, so only what keeps it from that shows.
         private void ShowIndicators(IndicatorPlan plan)
         {
             var onAvatar = setup.GetComponent<VRCAvatarDescriptor>() != null;
@@ -223,25 +229,42 @@ namespace bHaptics.VRChatAvatar
             }
 
             var isMobile = Platforms.IsBuildTargetMobile();
-            var aacMissing = plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null;
+            var aacMissing = IsAacMissing(plan);
+            var inBuild = Platforms.SelectsSetsInBuild();
 
             var bar = root.Q<ProgressBar>("bits-bar");
             bar.value = plan.bitsAfter;
             bar.title = $"{plan.bitsAfter} / {VRCExpressionParameters.MAX_PARAMETER_COST} bits, bHaptics {plan.bools.Count}";
 
-            Show("indicators-lit", plan.LeavesIndicatorsLit);
+            Show("ndmf-indicators", inBuild);
+            Show("indicators-lit", !inBuild && plan.LeavesIndicatorsLit);
             Show("quest-indicators", isMobile && plan.bools.Count > 0);
             Show("aac-missing", aacMissing);
             root.Q<ObjectField>("fx").SetValueWithoutNotify(plan.fx);
             root.Q<ObjectField>("parameters").SetValueWithoutNotify(plan.parameters);
 
             Show("apply-blocked", plan.blockers.Count > 0);
-            root.Q<MessageBox>("apply-blocked").text = string.Join("\n", plan.blockers);
-            Show("apply-will", !plan.IsUpToDate);
+            var blocked = root.Q<MessageBox>("apply-blocked");
+            blocked.messageType = HelpBoxMessageType.Error;
+            blocked.text = string.Join("\n", plan.blockers);
+            if (inBuild)
+            {
+                // Nothing is applied, and the upload goes ahead without the indicators.
+                blocked.messageType = HelpBoxMessageType.Warning;
+                blocked.text += "\nUntil then, the upload leaves the indicators out.";
+            }
+
+            Show("apply-will", !inBuild && !plan.IsUpToDate);
+            Show("apply-row", !inBuild);
             FillApplyLines(plan);
 
             root.Q<Label>("apply-status").text = plan.IsUpToDate ? "Up to date" : "Not applied";
             root.Q<Button>("apply").SetEnabled(!plan.IsUpToDate && plan.blockers.Count == 0 && !aacMissing);
+        }
+
+        private static bool IsAacMissing(IndicatorPlan plan)
+        {
+            return plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null;
         }
 
         private void FillApplyLines(IndicatorPlan plan)
