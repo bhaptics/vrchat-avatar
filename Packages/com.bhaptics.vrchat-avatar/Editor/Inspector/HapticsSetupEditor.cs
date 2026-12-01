@@ -69,6 +69,7 @@ namespace bHaptics.VRChatAvatar
             EditorApplication.hierarchyChanged += Refresh;
             // An undone Apply changes only the descriptor and assets, which hierarchyChanged doesn't report.
             Undo.undoRedoPerformed += Refresh;
+            Platforms.BuildSelectsSetsChanged += Refresh;
             RemoveRequested += OnRemoveRequested;
         }
 
@@ -76,6 +77,7 @@ namespace bHaptics.VRChatAvatar
         {
             EditorApplication.hierarchyChanged -= Refresh;
             Undo.undoRedoPerformed -= Refresh;
+            Platforms.BuildSelectsSetsChanged -= Refresh;
             RemoveRequested -= OnRemoveRequested;
         }
 

@@ -20,6 +20,7 @@ namespace bHaptics.VRChatAvatar
         {
             // Apply on Build is the user's NDMF setting; with it off, no pass runs at upload.
             Platforms.BuildSelectsSets = () => Config.ApplyOnBuild;
+            Config.OnChange += Platforms.NotifyBuildSelectsSetsChanged;
         }
 
         protected override void Configure()

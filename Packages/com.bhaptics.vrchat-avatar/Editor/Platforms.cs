@@ -10,6 +10,14 @@ namespace bHaptics.VRChatAvatar
         /// Set by the NDMF assembly on load: returns true when NDMF runs at upload, and with it the pass that selects the sets.
         internal static Func<bool> BuildSelectsSets;
 
+        /// Raised by the NDMF assembly when NDMF's settings change, so the inspector shows what the build will do.
+        internal static event Action BuildSelectsSetsChanged;
+
+        internal static void NotifyBuildSelectsSetsChanged()
+        {
+            BuildSelectsSetsChanged?.Invoke();
+        }
+
         /// Returns true when the build itself makes every device upload the build target's set, so a mismatch doesn't block it.
         internal static bool SelectsSetsInBuild()
         {
