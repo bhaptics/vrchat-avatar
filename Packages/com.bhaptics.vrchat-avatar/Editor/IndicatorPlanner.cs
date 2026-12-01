@@ -64,6 +64,13 @@ namespace bHaptics.VRChatAvatar
                     continue;
                 }
 
+                // Quest only declares the Bools, so it doesn't need the PC indicator, which a Quest build has removed by now.
+                if (isMobile)
+                {
+                    bools.AddRange(device.definition.pc.Select(Indicators.GetParameterName));
+                    continue;
+                }
+
                 var layers = GetLayers(setup.transform, device);
                 if (layers == null)
                 {
@@ -72,10 +79,7 @@ namespace bHaptics.VRChatAvatar
                 }
 
                 bools.AddRange(layers.Select(layer => layer.name));
-                if (!isMobile)
-                {
-                    plan.layers.AddRange(layers);
-                }
+                plan.layers.AddRange(layers);
             }
 
             if (!plan.fxUneditable)

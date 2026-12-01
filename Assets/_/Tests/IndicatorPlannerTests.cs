@@ -148,6 +148,17 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void OnQuest_DeclaresTheBoolsWithoutThePcIndicator()
+        {
+            Object.DestroyImmediate(device.pcIndicatorObject);
+
+            var plan = IndicatorPlanner.Plan(setup, true);
+
+            Assert.That(plan.blockers, Is.Empty);
+            Assert.That(plan.bools, Is.EqualTo(Bools));
+        }
+
+        [Test]
         public void PastTheBitLimit_Blocks()
         {
             var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
