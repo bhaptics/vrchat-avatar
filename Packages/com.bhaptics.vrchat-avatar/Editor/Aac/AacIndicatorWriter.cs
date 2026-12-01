@@ -31,7 +31,8 @@ namespace bHaptics.VRChatAvatar
                 DefaultValueRoot = avatarRoot,
                 AssetKey = IndicatorApplier.AssetKey,
                 AssetContainer = fx,
-                ContainerMode = AacConfiguration.Container.Everything,
+                // A controller in memory, as a build writes into, keeps what AAC creates in memory too.
+                ContainerMode = EditorUtility.IsPersistent(fx) ? AacConfiguration.Container.Everything : AacConfiguration.Container.Never,
                 DefaultsProvider = new Defaults(writeDefaults),
             });
 

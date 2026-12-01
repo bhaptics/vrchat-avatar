@@ -462,6 +462,27 @@ namespace bHaptics.VRChatAvatar.Tests
             }
         }
 
+        [Test]
+        public void LayerWriter_IntoAControllerInMemory_KeepsEverythingInMemory()
+        {
+            var plan = IndicatorPlanner.Plan(setup, false);
+            var fx = new AnimatorController();
+            try
+            {
+                IndicatorApplier.LayerWriter(fx, plan.layers, avatar.transform, false);
+
+                Assert.That(fx.layers.Select(l => l.name), Is.EqualTo(Bools));
+                var states = fx.layers.SelectMany(l => l.stateMachine.states).Select(s => s.state).ToList();
+                Assert.That(states.Select(s => s.motion), Has.All.Not.Null);
+                Assert.That(states.Select(s => EditorUtility.IsPersistent(s) || EditorUtility.IsPersistent(s.motion)), Has.All.False);
+                Assert.That(GetGenerated(), Is.EqualTo(generatedBefore));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fx);
+            }
+        }
+
         private static BlendTree AddTree(AnimatorController controller, string name, Motion child)
         {
             var tree = new BlendTree { name = name };
