@@ -17,7 +17,7 @@ namespace bHaptics.VRChatAvatar
         /// What the build does for one setup, decided in FirstChance and carried out in Generating.
         private class Work
         {
-            public IndicatorPlan plan;
+            public IndicatorPlan plan; // null for a setup below the avatar root
             public IndicatorPlan fallback; // when something blocks the plan: the Bools without layers
         }
 
@@ -34,6 +34,13 @@ namespace bHaptics.VRChatAvatar
             var plans = context.GetState<Plans>().bySetup;
             foreach (var setup in context.AvatarRootObject.GetComponentsInChildren<HapticsSetup>(true))
             {
+                // Only the root's setup owns the avatar's FX and parameters, even when another sits on a descriptor.
+                if (setup.gameObject != context.AvatarRootObject)
+                {
+                    plans[setup] = new Work();
+                    continue;
+                }
+
                 var work = new Work { plan = IndicatorPlanner.Plan(setup, isMobile) };
                 if (work.plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
                 {
@@ -64,6 +71,12 @@ namespace bHaptics.VRChatAvatar
 
         private static void Write(AnimatorServicesContext animators, HapticsSetup setup, Work work)
         {
+            if (work.plan == null)
+            {
+                LeaveOutIndicators(setup, IndicatorPlanner.NotOnRoot);
+                return;
+            }
+
             var descriptor = setup.GetComponent<VRCAvatarDescriptor>();
             if (work.plan.blockers.Count == 0)
             {
@@ -72,7 +85,7 @@ namespace bHaptics.VRChatAvatar
                 return;
             }
 
-            LeaveOutIndicators(setup, work.plan);
+            LeaveOutIndicators(setup, string.Join(" ", work.plan.blockers));
             // Ours still come out of the FX wherever Apply could edit it, so no other schema is left behind, and the Bools
             // go in as a Quest build declares them, so a PC build missing only its layers keeps their positions.
             if (descriptor != null && !work.fallback.fxUneditable)
@@ -103,9 +116,9 @@ namespace bHaptics.VRChatAvatar
         }
 
         /// Without their layers the indicators would upload lit for everyone, so they don't upload at all.
-        private static void LeaveOutIndicators(HapticsSetup setup, IndicatorPlan plan)
+        private static void LeaveOutIndicators(HapticsSetup setup, string reason)
         {
-            Debug.LogWarning($"[bHaptics] Indicators were left out of the upload: {string.Join(" ", plan.blockers)}", setup);
+            Debug.LogWarning($"[bHaptics] Indicators were left out of the upload: {reason}", setup);
             foreach (var device in setup.devices)
             {
                 // A device of another avatar still points at the originals.

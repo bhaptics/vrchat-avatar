@@ -192,6 +192,21 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void ProcessAvatar_ASetupBelowTheRoot_LeavesTheRootsLayersAlone()
+        {
+            var isMobile = IsBuildTargetMobile();
+            AddDevice(definition);
+            var nested = new GameObject("Nested");
+            nested.transform.SetParent(avatar.transform, false);
+            nested.AddComponent<VRCAvatarDescriptor>();
+            nested.AddComponent<HapticsSetup>();
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            Assert.That(IndicatorPlanner.FindFx(descriptor).layers.Count(l => l.name == Bool), Is.EqualTo(isMobile ? 0 : 1));
+        }
+
+        [Test]
         public void ProcessAvatar_KeepsWhatAUserLayerReads()
         {
             AddDevice(definition);

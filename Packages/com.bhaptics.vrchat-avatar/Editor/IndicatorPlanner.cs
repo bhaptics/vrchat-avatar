@@ -16,6 +16,7 @@ namespace bHaptics.VRChatAvatar
         internal const string IsLocal = "IsLocal";
         private const string ReceiverPrefix = "bOSC/";
         internal const string LegacyLayerPrefix = "bHapticsOSC__"; // the legacy package's indicator layers
+        internal const string NotOnRoot = "Put bHaptics Setup on the avatar root, next to its VRC Avatar Descriptor.";
         // Prefixes of parameters ours to clean: the contract, our Bools, and legacy schemas the Players must not see.
         private static readonly string[] OwnedPrefixes = { ReceiverPrefix, Prefix, "bOSC_v1_", "bHapticsOSC_" };
         // VRChat's default expressions, which an avatar without its own uses; Apply starts from copies of them.
@@ -48,7 +49,7 @@ namespace bHaptics.VRChatAvatar
             var descriptor = setup.GetComponent<VRCAvatarDescriptor>();
             if (descriptor == null)
             {
-                plan.blockers.Add("Put bHaptics Setup on the avatar root, next to its VRC Avatar Descriptor.");
+                plan.blockers.Add(NotOnRoot);
                 return plan;
             }
 
