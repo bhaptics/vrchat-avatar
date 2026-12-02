@@ -19,10 +19,13 @@ namespace bHaptics.VRChatAvatar.Tests
         private HapticsSetup setup;
         private DeviceDefinition definition;
         private HapticDevice device;
+        private System.Func<Transform, System.Collections.Generic.IEnumerable<(string name, int bits)>> otherToolsParameters;
 
         [SetUp]
         public void SetUp()
         {
+            // The NDMF assembly fills this when NDMF is installed; tests that fake it get it back in TearDown.
+            otherToolsParameters = IndicatorPlanner.OtherToolsParameters;
             avatar = new GameObject("Avatar");
             descriptor = avatar.AddComponent<VRCAvatarDescriptor>();
             setup = avatar.AddComponent<HapticsSetup>();
@@ -33,6 +36,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [TearDown]
         public void TearDown()
         {
+            IndicatorPlanner.OtherToolsParameters = otherToolsParameters;
             // In-memory assets the tests gave the descriptor.
             Object.DestroyImmediate(IndicatorPlanner.FindFx(descriptor));
             Object.DestroyImmediate(descriptor.expressionParameters);
@@ -251,6 +255,31 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(plan.bitsBefore, Is.EqualTo(255));
             Assert.That(plan.bitsAfter, Is.EqualTo(257));
             Assert.That(plan.blockers, Has.Some.Contains("257 of 256"));
+        }
+
+        [Test]
+        public void OtherToolsParameters_CountTowardTheBitLimit()
+        {
+            // VRChat's 24 default bits and 231 another tool adds leave room for one of the two Bools.
+            IndicatorPlanner.OtherToolsParameters = _ => new[] { ("Theirs", 231) };
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.bitsBefore, Is.EqualTo(255));
+            Assert.That(plan.bitsAfter, Is.EqualTo(257));
+            Assert.That(plan.blockers, Has.Some.Contains("257 of 256 bits, 231 of them from other tools"));
+        }
+
+        [Test]
+        public void OtherToolsParameters_DeclaredAlready_CountOnce()
+        {
+            // VRCEmote is one of VRChat's defaults, and the Bool is ours.
+            IndicatorPlanner.OtherToolsParameters = _ => new[] { ("VRCEmote", 8), (Bools[0], 1), ("Theirs", 2) };
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.bitsBefore, Is.EqualTo(26));
+            Assert.That(plan.bitsAfter, Is.EqualTo(28));
         }
 
         [Test]
