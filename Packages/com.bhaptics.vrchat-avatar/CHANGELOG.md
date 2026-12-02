@@ -25,7 +25,8 @@ to use this version.
   add the indicators to the avatar being built, so Switch Receivers and Apply Indicators aren't
   needed and nothing is saved in the project. When the indicators can't be added, such as under a
   Modular Avatar Merge Animator that replaces the FX, the upload leaves them out instead of
-  showing them lit.
+  showing them lit. The 256-bit check counts the synced parameters Modular Avatar adds, and
+  Modular Avatar's parameter usage counts bHaptics'.
 - An Avatar Optimizer asset description that keeps the receivers, and `ParameterExclusions.txt`
   for DexProtect.
 
