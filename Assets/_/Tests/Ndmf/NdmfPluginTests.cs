@@ -323,6 +323,18 @@ namespace bHaptics.VRChatAvatar.Tests
             }
         }
 
+        [Test]
+        public void ParameterInfo_ListsTheIndicatorsBools()
+        {
+            AddDevice(definition);
+            AddDevice(otherDefinition).showIndicator = false;
+
+            var ours = ParameterInfo.ForUI.GetParametersForObject(avatar).Where(p => p.Source == setup).ToList();
+
+            Assert.That(ours.Select(p => p.EffectiveName), Is.EqualTo(new[] { Bool }));
+            Assert.That(ours.Select(p => p.BitUsage), Is.EqualTo(new[] { 1 }));
+        }
+
         /// Add a device with the other platform's set selected, so the NDMF pass has to switch it.
         private HapticDevice AddDevice(DeviceDefinition of)
         {
