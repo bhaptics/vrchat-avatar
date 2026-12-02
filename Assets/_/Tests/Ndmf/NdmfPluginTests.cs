@@ -241,6 +241,38 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(shown.pcIndicatorObject != null, Is.EqualTo(!isMobile));
         }
 
+        [Test]
+        public void ProcessAvatar_UnderAMergeAnimatorReplacingTheFx_LeavesTheIndicatorsOut()
+        {
+            var isMobile = IsBuildTargetMobile();
+            var device = AddDevice(definition);
+            var type = System.Type.GetType("nadena.dev.modular_avatar.core.ModularAvatarMergeAnimator, nadena.dev.modular-avatar.core");
+            if (type == null)
+            {
+                Assert.Ignore("Modular Avatar isn't installed.");
+            }
+
+            var theirs = new AnimatorController();
+            theirs.AddLayer("Theirs");
+            theirs.layers[0].stateMachine.AddState("Idle");
+            var merge = avatar.AddComponent(type);
+            type.GetField("animator").SetValue(merge, theirs);
+            var modeField = type.GetField("mergeAnimatorMode");
+            modeField.SetValue(merge, System.Enum.Parse(modeField.FieldType, "Replace"));
+            if (!isMobile)
+            {
+                LogAssert.Expect(LogType.Warning, new Regex("Indicators were left out of the upload"));
+            }
+
+            AvatarProcessor.ProcessAvatar(avatar);
+
+            var layers = IndicatorPlanner.FindFx(descriptor).layers.Select(l => l.name).ToList();
+            Assert.That(layers, Does.Contain("Theirs"));
+            Assert.That(layers, Has.None.StartWith("bHaptics/"));
+            Assert.That(device.pcIndicatorObject == null, Is.True, "An indicator without its layer would show lit.");
+            Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name), Does.Contain(Bool));
+        }
+
         /// Add a device with the other platform's set selected, so the NDMF pass has to switch it.
         private HapticDevice AddDevice(DeviceDefinition of)
         {

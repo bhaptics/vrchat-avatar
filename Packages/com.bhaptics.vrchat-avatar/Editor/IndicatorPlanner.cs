@@ -22,6 +22,8 @@ namespace bHaptics.VRChatAvatar
         // VRChat's default expressions, which an avatar without its own uses; Apply starts from copies of them.
         internal const string DefaultParametersPath = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Expressions Menu/DefaultExpressionParameters.asset";
         internal const string DefaultMenuPath = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Expressions Menu/DefaultExpressionsMenu.asset";
+        // Found by name, so the package needs no Modular Avatar; a renamed type or field just goes unseen.
+        private const string MergeAnimatorType = "nadena.dev.modular_avatar.core.ModularAvatarMergeAnimator, nadena.dev.modular-avatar.core";
 
         /// Plan Apply for setup on PC or Quest. Quest gets no layers but declares the same Bools, since VRChat matches
         /// synced parameters across platforms by position.
@@ -41,6 +43,29 @@ namespace bHaptics.VRChatAvatar
         public static IndicatorPlan PlanRemoval(HapticsSetup setup)
         {
             return Plan(setup, Platforms.IsBuildTargetMobile(), true, false);
+        }
+
+        /// Returns the Modular Avatar Merge Animator that replaces the FX in the build, dropping our layers; null when
+        /// none does. Inactive ones count, as Modular Avatar counts them; EditorOnly ones are gone by then.
+        private static Component FindFxReplacement(Transform avatarRoot)
+        {
+            var type = System.Type.GetType(MergeAnimatorType);
+            if (type == null)
+            {
+                return null;
+            }
+
+            var mode = type.GetField("mergeAnimatorMode");
+            var layerType = type.GetField("layerType");
+            if (mode == null || layerType == null)
+            {
+                return null;
+            }
+
+            return avatarRoot.GetComponentsInChildren(type, true).FirstOrDefault(merge =>
+                mode.GetValue(merge).ToString() == "Replace"
+                && layerType.GetValue(merge) is VRCAvatarDescriptor.AnimLayerType.FX
+                && !UploadChecks.IsEditorOnly(merge, avatarRoot));
         }
 
         private static IndicatorPlan Plan(HapticsSetup setup, bool isMobile, bool removing, bool boolsOnly)
@@ -88,6 +113,12 @@ namespace bHaptics.VRChatAvatar
 
                 bools.AddRange(layers.Select(layer => layer.name));
                 plan.layers.AddRange(layers);
+            }
+
+            var replacement = plan.layers.Count > 0 ? FindFxReplacement(setup.transform) : null;
+            if (replacement != null)
+            {
+                plan.blockers.Add($"The Modular Avatar Merge Animator on {replacement.name} replaces the FX, and the indicators' layers with it. Set it to Append, or turn Show Indicator off.");
             }
 
             if (!plan.fxUneditable)

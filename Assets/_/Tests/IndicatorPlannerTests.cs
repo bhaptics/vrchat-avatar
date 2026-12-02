@@ -148,6 +148,50 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void AMergeAnimatorReplacingTheFx_Blocks()
+        {
+            AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.blockers, Has.Some.Contains("replaces the FX"));
+        }
+
+        [Test]
+        public void AMergeAnimatorAppendingToTheFx_DoesntBlock()
+        {
+            AddMergeAnimator(avatar, "Append", VRCAvatarDescriptor.AnimLayerType.FX);
+
+            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
+        }
+
+        [Test]
+        public void AMergeAnimatorReplacingAnotherLayer_DoesntBlock()
+        {
+            AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.Gesture);
+
+            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
+        }
+
+        [Test]
+        public void AMergeAnimatorReplacingTheFx_UnderEditorOnly_DoesntBlock()
+        {
+            var child = new GameObject("Outfit") { tag = "EditorOnly" };
+            child.transform.SetParent(avatar.transform, false);
+            AddMergeAnimator(child, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
+
+            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
+        }
+
+        [Test]
+        public void OnQuest_AMergeAnimatorReplacingTheFx_DoesntBlock()
+        {
+            AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
+
+            Assert.That(IndicatorPlanner.Plan(setup, true).blockers, Is.Empty);
+        }
+
+        [Test]
         public void ADeviceUnderEditorOnly_GetsNoIndicator()
         {
             device.deviceRoot.tag = "EditorOnly";
@@ -472,6 +516,21 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         /// A synced, unsaved parameter, as Apply declares ours; the SDK's default would save it.
+        /// Add Modular Avatar's Merge Animator by name, as the planner finds it.
+        private static void AddMergeAnimator(GameObject target, string mode, VRCAvatarDescriptor.AnimLayerType layerType)
+        {
+            var type = System.Type.GetType("nadena.dev.modular_avatar.core.ModularAvatarMergeAnimator, nadena.dev.modular-avatar.core");
+            if (type == null)
+            {
+                Assert.Ignore("Modular Avatar isn't installed.");
+            }
+
+            var merge = target.AddComponent(type);
+            var modeField = type.GetField("mergeAnimatorMode");
+            modeField.SetValue(merge, System.Enum.Parse(modeField.FieldType, mode));
+            type.GetField("layerType").SetValue(merge, layerType);
+        }
+
         private static VRCExpressionParameters.Parameter Parameter(string name, VRCExpressionParameters.ValueType type)
         {
             return new VRCExpressionParameters.Parameter { name = name, valueType = type, networkSynced = true, saved = false };
