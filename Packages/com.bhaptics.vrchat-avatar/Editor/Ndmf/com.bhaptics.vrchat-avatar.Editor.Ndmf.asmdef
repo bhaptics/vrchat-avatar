@@ -3,6 +3,7 @@
   "rootNamespace": "bHaptics.VRChatAvatar",
   "references": [
     "nadena.dev.ndmf",
+    "nadena.dev.ndmf.vrchat",
     "VRC.SDKBase",
     "com.bhaptics.vrchat-avatar",
     "com.bhaptics.vrchat-avatar.Editor"
