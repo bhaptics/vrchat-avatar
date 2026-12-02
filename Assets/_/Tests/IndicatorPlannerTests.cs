@@ -515,7 +515,6 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(plan.bitsAfter, Is.EqualTo(plan.bitsBefore));
         }
 
-        /// A synced, unsaved parameter, as Apply declares ours; the SDK's default would save it.
         /// Add Modular Avatar's Merge Animator by name, as the planner finds it.
         private static void AddMergeAnimator(GameObject target, string mode, VRCAvatarDescriptor.AnimLayerType layerType)
         {
@@ -531,6 +530,7 @@ namespace bHaptics.VRChatAvatar.Tests
             type.GetField("layerType").SetValue(merge, layerType);
         }
 
+        /// A synced, unsaved parameter, as Apply declares ours; the SDK's default would save it.
         private static VRCExpressionParameters.Parameter Parameter(string name, VRCExpressionParameters.ValueType type)
         {
             return new VRCExpressionParameters.Parameter { name = name, valueType = type, networkSynced = true, saved = false };
