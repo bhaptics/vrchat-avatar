@@ -213,8 +213,9 @@ Rules any design has to keep:
   in the project. NDMF's `RemoveLayer` misses the layers it cloned from the slot; use
   `RemoveLayers`. Where Apply would refuse, the build leaves the indicators out rather than upload
   them lit, but still takes our and legacy layers out of the FX, and still declares the Bools when
-  only the layers can't be written. An MA Merge Animator that replaces the FX drops our layers,
-  and the 256-bit check doesn't see parameters MA adds later; the README lists both.
+  only the layers can't be written. An MA Merge Animator that replaces the FX would drop our
+  layers after we write them, so the planner finds one by type name (no MA dependency) and blocks.
+  The 256-bit check doesn't see parameters MA adds later; the README says so.
 - **Inspector.** UI Toolkit, with the layout in UXML/USS; code only shows, hides and fills it.
   Unity draws the component header and its ⋮ menu: we can only append items
   (`[MenuItem("CONTEXT/HapticsSetup/…")]`), and the ? icon comes from `[HelpURL]`. UI text is

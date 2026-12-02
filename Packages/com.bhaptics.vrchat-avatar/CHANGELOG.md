@@ -23,7 +23,9 @@ to use this version.
 - Warnings for what the legacy package left on the avatar and in the project.
 - With NDMF's Apply on Build on, uploads switch each device's receivers to the build target and
   add the indicators to the avatar being built, so Switch Receivers and Apply Indicators aren't
-  needed and nothing is saved in the project.
+  needed and nothing is saved in the project. When the indicators can't be added, such as under a
+  Modular Avatar Merge Animator that replaces the FX, the upload leaves them out instead of
+  showing them lit.
 - An Avatar Optimizer asset description that keeps the receivers, and `ParameterExclusions.txt`
   for DexProtect.
 
