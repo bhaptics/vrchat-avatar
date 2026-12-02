@@ -25,6 +25,10 @@ namespace bHaptics.VRChatAvatar
         // Found by name, so the package needs no Modular Avatar; a renamed type or field just goes unseen.
         private const string MergeAnimatorType = "nadena.dev.modular_avatar.core.ModularAvatarMergeAnimator, nadena.dev.modular-avatar.core";
 
+        /// Set by the NDMF assembly on load: the synced parameters, with their bits, that tools running in the upload,
+        /// such as Modular Avatar, report for the avatar. They count toward the same 256 bits as ours.
+        internal static System.Func<Transform, IEnumerable<(string name, int bits)>> OtherToolsParameters;
+
         /// Plan Apply for setup on PC or Quest. Quest gets no layers but declares the same Bools, since VRChat matches
         /// synced parameters across platforms by position.
         public static IndicatorPlan Plan(HapticsSetup setup, bool isMobile)
@@ -126,7 +130,7 @@ namespace bHaptics.VRChatAvatar
                 PlanFx(plan, isMobile);
             }
 
-            PlanBools(plan, bools);
+            PlanBools(plan, bools, setup.transform);
             plan.copiesDefaultMenu = plan.boolsToAdd.Count > 0 && (!descriptor.customExpressions || descriptor.expressionsMenu == null);
             if (plan.copiesDefaultMenu && AssetDatabase.LoadAssetAtPath<VRCExpressionsMenu>(DefaultMenuPath) == null)
             {
@@ -460,7 +464,7 @@ namespace bHaptics.VRChatAvatar
             return plan.parameters != null ? plan.parameters : AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(DefaultParametersPath);
         }
 
-        private static void PlanBools(IndicatorPlan plan, List<string> bools)
+        private static void PlanBools(IndicatorPlan plan, List<string> bools, Transform avatarRoot)
         {
             var source = GetSourceParameters(plan);
             // The defaults sit in the SDK's samples, which a later SDK may move.
@@ -484,15 +488,28 @@ namespace bHaptics.VRChatAvatar
             // own; the SDK refuses a menu whose parameter is gone.
             plan.boolsToRemove.AddRange(existing.Where(name => Indicators.IsParameterName(name) && !bools.Contains(name)));
 
-            plan.bitsBefore = source.CalcTotalCost();
+            var otherBits = CountOtherToolsBits(avatarRoot, existing);
+            plan.bitsBefore = source.CalcTotalCost() + otherBits;
             var removedBits = source.parameters.Where(p => plan.boolsToRemove.Contains(p.name) && p.networkSynced).Sum(p => p.GetBitWidthByType());
             var fixedBits = source.parameters.Where(p => plan.boolsToFix.Contains(p.name)).Sum(p => 1 - (p.networkSynced ? p.GetBitWidthByType() : 0));
             plan.bitsAfter = plan.bitsBefore + plan.boolsToAdd.Count - removedBits + fixedBits;
             // Only bits Apply adds are refused: an avatar already past the limit can still have ours taken out.
             if (plan.bitsAfter > VRCExpressionParameters.MAX_PARAMETER_COST && plan.bitsAfter > plan.bitsBefore)
             {
-                plan.blockers.Add($"Indicators would take the avatar's synced parameters to {plan.bitsAfter} of {VRCExpressionParameters.MAX_PARAMETER_COST} bits. Turn some indicators off.");
+                var fromOthers = otherBits > 0 ? $", {otherBits} of them from other tools such as Modular Avatar" : "";
+                plan.blockers.Add($"Indicators would take the avatar's synced parameters to {plan.bitsAfter} of {VRCExpressionParameters.MAX_PARAMETER_COST} bits{fromOthers}. Turn some indicators off.");
             }
+        }
+
+        /// Count the bits other tools add in the upload. A name the avatar or bHaptics declares counts once, there.
+        private static int CountOtherToolsBits(Transform avatarRoot, List<string> declared)
+        {
+            if (OtherToolsParameters == null)
+            {
+                return 0;
+            }
+
+            return OtherToolsParameters(avatarRoot).Where(p => !declared.Contains(p.name) && !p.name.StartsWith(Prefix)).Sum(p => p.bits);
         }
     }
 }
