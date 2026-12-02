@@ -215,7 +215,10 @@ Rules any design has to keep:
   them lit, but still takes our and legacy layers out of the FX, and still declares the Bools when
   only the layers can't be written. An MA Merge Animator that replaces the FX would drop our
   layers after we write them, so the planner finds one by type name (no MA dependency) and blocks.
-  The 256-bit check doesn't see parameters MA adds later; the README says so.
+  With Apply on Build on, the 256-bit check also counts the synced parameters NDMF plugins such
+  as MA report through NDMF's parameter introspection; VRCFury's go unseen, and the README says
+  so. Our Bools are reported there too, for MA's parameter usage; MA reads that list in the build
+  only to rename parameters.
 - **Inspector.** UI Toolkit, with the layout in UXML/USS; code only shows, hides and fills it.
   Unity draws the component header and its ⋮ menu: we can only append items
   (`[MenuItem("CONTEXT/HapticsSetup/…")]`), and the ? icon comes from `[HelpURL]`. UI text is
