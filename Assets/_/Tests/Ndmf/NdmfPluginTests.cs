@@ -273,6 +273,56 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name), Does.Contain(Bool));
         }
 
+        [Test]
+        public void Plan_CountsTheParametersModularAvatarAdds()
+        {
+            AddDevice(definition);
+            GiveParameters(1);
+            AddMaParameters(("Mine 0", "Int", false), ("Theirs", "Int", false), ("Local", "Int", true), ("Animator", "NotSynced", false));
+            var applyOnBuild = Config.ApplyOnBuild;
+            try
+            {
+                Config.ApplyOnBuild = true;
+                var plan = IndicatorPlanner.Plan(setup, IsBuildTargetMobile());
+                // Mine 0 is the avatar's own and the Bool ours, so only Theirs adds bits.
+                Assert.That(plan.bitsBefore, Is.EqualTo(16));
+                Assert.That(plan.bitsAfter, Is.EqualTo(17));
+
+                // With Apply on Build off, Modular Avatar doesn't run at upload.
+                Config.ApplyOnBuild = false;
+                Assert.That(IndicatorPlanner.Plan(setup, IsBuildTargetMobile()).bitsBefore, Is.EqualTo(8));
+            }
+            finally
+            {
+                Config.ApplyOnBuild = applyOnBuild;
+            }
+        }
+
+        [Test]
+        public void ProcessAvatar_PastTheBitLimitWithModularAvatar_LeavesTheIndicatorsOut()
+        {
+            AddDevice(definition);
+            // 24 bits of the avatar's own and 232 Modular Avatar adds fill the 256 before the Bool.
+            GiveParameters(3);
+            AddMaParameters(Enumerable.Range(0, 29).Select(i => ($"Theirs {i}", "Int", false)).ToArray());
+            var applyOnBuild = Config.ApplyOnBuild;
+            try
+            {
+                Config.ApplyOnBuild = true;
+                LogAssert.Expect(LogType.Warning, new Regex("Indicators were left out of the upload"));
+
+                AvatarProcessor.ProcessAvatar(avatar);
+
+                var uploaded = descriptor.expressionParameters;
+                Assert.That(uploaded.parameters.Select(p => p.name), Has.None.StartWith("bHaptics/"));
+                Assert.That(uploaded.CalcTotalCost(), Is.EqualTo(256));
+            }
+            finally
+            {
+                Config.ApplyOnBuild = applyOnBuild;
+            }
+        }
+
         /// Add a device with the other platform's set selected, so the NDMF pass has to switch it.
         private HapticDevice AddDevice(DeviceDefinition of)
         {
@@ -288,6 +338,42 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = fx } };
             // NDMF writes into both arrays; the descriptor's editor fills them on a real avatar.
             descriptor.specialAnimationLayers = new VRCAvatarDescriptor.CustomAnimLayer[0];
+        }
+
+        /// Give the avatar in-memory Expression Parameters of count synced Ints, Mine 0 and on.
+        private void GiveParameters(int count)
+        {
+            var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            parameters.parameters = Enumerable.Range(0, count)
+                .Select(i => new VRCExpressionParameters.Parameter { name = $"Mine {i}", valueType = VRCExpressionParameters.ValueType.Int, networkSynced = true }).ToArray();
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
+        }
+
+        /// Add Modular Avatar Parameters on a child, by name, so the tests don't depend on Modular Avatar.
+        private void AddMaParameters(params (string name, string syncType, bool localOnly)[] entries)
+        {
+            var type = System.Type.GetType("nadena.dev.modular_avatar.core.ModularAvatarParameters, nadena.dev.modular-avatar.core");
+            var configType = System.Type.GetType("nadena.dev.modular_avatar.core.ParameterConfig, nadena.dev.modular-avatar.core");
+            if (type == null || configType == null)
+            {
+                Assert.Ignore("Modular Avatar isn't installed.");
+            }
+
+            var outfit = new GameObject("Outfit");
+            outfit.transform.SetParent(avatar.transform, false);
+            var component = outfit.AddComponent(type);
+            var list = (System.Collections.IList)type.GetField("parameters").GetValue(component);
+            var syncField = configType.GetField("syncType");
+            foreach (var (name, syncType, localOnly) in entries)
+            {
+                // A boxed struct, so the fields set below stay in the copy the list gets.
+                var config = System.Activator.CreateInstance(configType);
+                configType.GetField("nameOrPrefix").SetValue(config, name);
+                syncField.SetValue(config, System.Enum.Parse(syncField.FieldType, syncType));
+                configType.GetField("localOnly").SetValue(config, localOnly);
+                list.Add(config);
+            }
         }
 
         private static string[] GetGenerated()

@@ -1,8 +1,12 @@
+using System.Collections.Generic;
+using System.Linq;
 using bHaptics.VRChatAvatar;
 using nadena.dev.ndmf;
 using nadena.dev.ndmf.animator;
 using nadena.dev.ndmf.config;
 using UnityEditor;
+using UnityEngine;
+using VRC.SDK3.Avatars.Components;
 
 [assembly: ExportsPlugin(typeof(NdmfPlugin))]
 
@@ -21,6 +25,22 @@ namespace bHaptics.VRChatAvatar
             // Apply on Build is the user's NDMF setting; with it off, no pass runs at upload.
             Platforms.BuildSelectsSets = () => Config.ApplyOnBuild;
             Config.OnChange += Platforms.NotifyBuildSelectsSetsChanged;
+            IndicatorPlanner.OtherToolsParameters = GetOtherToolsParameters;
+        }
+
+        /// Get the synced parameters NDMF plugins such as Modular Avatar report for the avatar, which they add in the
+        /// upload. The planner counts the avatar's own Expression Parameters itself.
+        private static IEnumerable<(string name, int bits)> GetOtherToolsParameters(Transform avatarRoot)
+        {
+            // With Apply on Build off, no plugin runs at upload.
+            if (!Config.ApplyOnBuild)
+            {
+                return Enumerable.Empty<(string, int)>();
+            }
+
+            return ParameterInfo.ForUI.GetParametersForObject(avatarRoot.gameObject)
+                .Where(p => p.BitUsage > 0 && !(p.Source is VRCAvatarDescriptor))
+                .Select(p => (p.EffectiveName, p.BitUsage));
         }
 
         protected override void Configure()
