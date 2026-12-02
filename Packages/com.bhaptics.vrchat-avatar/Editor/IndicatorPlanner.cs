@@ -187,6 +187,17 @@ namespace bHaptics.VRChatAvatar
                 && setup.IsOnThisAvatar(device) && Uploads(setup, device);
         }
 
+        /// Get the Bools setup's indicators take, without planning the rest; none when setup isn't on an avatar root.
+        internal static IEnumerable<string> GetBools(HapticsSetup setup)
+        {
+            if (setup.GetComponent<VRCAvatarDescriptor>() == null)
+            {
+                return Enumerable.Empty<string>();
+            }
+
+            return setup.devices.Where(device => HasIndicator(setup, device)).SelectMany(device => device.definition.pc.Select(Indicators.GetParameterName));
+        }
+
         /// Returns false for a device whose root is gone or under an EditorOnly tag. It doesn't upload, so it gets no
         /// indicator, and the inspector counts what a build writes.
         private static bool Uploads(HapticsSetup setup, HapticDevice device)
