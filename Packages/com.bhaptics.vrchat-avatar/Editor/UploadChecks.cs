@@ -40,7 +40,7 @@ namespace bHaptics.VRChatAvatar
         /// empty when nothing does or no bHaptics receiver uploads.
         public static List<Problem> GetProblems(Transform avatarRoot, bool isMobile)
         {
-            return GetProblems(avatarRoot, isMobile, receiver => IsUploaded(receiver, avatarRoot));
+            return GetProblems(avatarRoot, isMobile, receiver => IsUploaded(receiver, avatarRoot), contact => IsEditorOnly(contact, avatarRoot));
         }
 
         /// Get what would block uploading setup's avatar once the build has made every device upload the platform's
@@ -57,10 +57,11 @@ namespace bHaptics.VRChatAvatar
                 device.questParts.ForEach(part => AddSelected(selected, part, isMobile));
             }
 
-            return GetProblems(avatarRoot, isMobile, receiver => IsUploadedAfterSelecting(receiver, avatarRoot, selected));
+            return GetProblems(avatarRoot, isMobile, receiver => IsUploadedAfterSelecting(receiver, avatarRoot, selected),
+                contact => IsEditorOnlyAfterSelecting(contact, avatarRoot, selected));
         }
 
-        private static List<Problem> GetProblems(Transform avatarRoot, bool isMobile, Func<VRCContactReceiver, bool> isUploaded)
+        private static List<Problem> GetProblems(Transform avatarRoot, bool isMobile, Func<VRCContactReceiver, bool> isUploaded, Func<Component, bool> isEditorOnly)
         {
             var problems = new List<Problem>();
             var uploaded = avatarRoot.GetComponentsInChildren<VRCContactReceiver>(true)
@@ -114,7 +115,7 @@ namespace bHaptics.VRChatAvatar
             if (isMobile)
             {
                 // VRChat counts inactive contacts too, since an animation can turn them on.
-                var contacts = avatarRoot.GetComponentsInChildren<ContactBase>(true).Count(contact => !contact.localOnly && !IsEditorOnly(contact, avatarRoot));
+                var contacts = avatarRoot.GetComponentsInChildren<ContactBase>(true).Count(contact => !contact.localOnly && !isEditorOnly(contact));
                 if (contacts > QuestContactLimit)
                 {
                     problems.Add(Create(ProblemKind.TooManyContacts,
@@ -151,6 +152,32 @@ namespace bHaptics.VRChatAvatar
             }
 
             return IsUploaded(avatarRoot, avatarRoot);
+        }
+
+        /// IsEditorOnly, with each selected set or part taken as it will be rather than as it is.
+        private static bool IsEditorOnlyAfterSelecting(Component target, Transform avatarRoot, Dictionary<GameObject, bool> selected)
+        {
+            for (var current = target.transform; current != null; current = current.parent)
+            {
+                if (selected.TryGetValue(current.gameObject, out var uploaded))
+                {
+                    if (!uploaded)
+                    {
+                        return true;
+                    }
+                }
+                else if (current.CompareTag("EditorOnly"))
+                {
+                    return true;
+                }
+
+                if (current == avatarRoot)
+                {
+                    break;
+                }
+            }
+
+            return false;
         }
 
         private static void AddSelected(Dictionary<GameObject, bool> selected, GameObject target, bool uploaded)

@@ -481,6 +481,38 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void GetProblemsAfterSelecting_CountsTheContactsOfTheSetItWillUpload()
+        {
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            Platforms.SelectUploadedSet(device, false);
+            AddContacts(device.quest.transform, UploadChecks.QuestContactLimit + 1);
+
+            var problems = UploadChecks.GetProblemsAfterSelecting(setup, true);
+
+            Assert.That(problems.Select(problem => problem.kind), Is.EqualTo(new[] { UploadChecks.ProblemKind.TooManyContacts }));
+        }
+
+        [Test]
+        public void GetProblemsAfterSelecting_LeavesOutTheContactsOfTheSetItWillDrop()
+        {
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            Platforms.SelectUploadedSet(device, false);
+            AddContacts(device.pc.transform, UploadChecks.QuestContactLimit + 1);
+
+            Assert.That(UploadChecks.GetProblemsAfterSelecting(setup, true), Is.Empty);
+        }
+
+        private static void AddContacts(Transform parent, int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var contact = new GameObject($"Contact {i}");
+                contact.transform.SetParent(parent, false);
+                contact.AddComponent<VRCContactSender>().localOnly = false;
+            }
+        }
+
+        [Test]
         public void AddDevice_ShowsTheMeshes()
         {
             GiveDefinitionMeshes();
