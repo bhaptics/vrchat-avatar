@@ -96,6 +96,7 @@ It lists what it will delete before it does anything.
   layers with it, so uploads leave the indicators out and the inspector says why. Vibration still
   works. Set the Merge Animator to Append to keep them.
 - With NDMF, the 256 synced parameter bits bHaptics checks include the ones Modular Avatar adds
-  during the upload, but not VRCFury's. If VRCFury's take the avatar past 256, the upload fails;
-  turn **Show Indicator** off for a device to free its bits.
+  during the upload, but not VRCFury's. If VRCFury's take the avatar past 256, VRCFury compresses
+  the parameters your menu controls, which then sync more slowly, and fails the upload only when
+  that isn't enough. Turn **Show Indicator** off for a device to free its bits.
 - On an avatar without a Humanoid rig, devices are placed at the avatar root.
