@@ -73,6 +73,30 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void RunsPasses_InPlayMode_FollowsApplyOnPlay()
+        {
+            var applyOnBuild = Config.ApplyOnBuild;
+            var applyOnPlay = Config.ApplyOnPlay;
+            try
+            {
+                Config.ApplyOnBuild = false;
+                Config.ApplyOnPlay = true;
+                Assert.That(NdmfPlugin.RunsPasses(true), Is.True);
+                Assert.That(NdmfPlugin.RunsPasses(false), Is.False);
+
+                Config.ApplyOnBuild = true;
+                Config.ApplyOnPlay = false;
+                Assert.That(NdmfPlugin.RunsPasses(true), Is.False);
+                Assert.That(NdmfPlugin.RunsPasses(false), Is.True);
+            }
+            finally
+            {
+                Config.ApplyOnBuild = applyOnBuild;
+                Config.ApplyOnPlay = applyOnPlay;
+            }
+        }
+
+        [Test]
         public void SelectsSetsInBuild_FollowsApplyOnBuild()
         {
             var applyOnBuild = Config.ApplyOnBuild;

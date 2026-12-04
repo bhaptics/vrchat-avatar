@@ -6,6 +6,7 @@
         "UnityEditor.TestRunner",
         "com.bhaptics.vrchat-avatar",
         "com.bhaptics.vrchat-avatar.Editor",
+        "com.bhaptics.vrchat-avatar.Editor.Ndmf",
         "nadena.dev.ndmf",
         "nadena.dev.ndmf.vrchat",
         "VRC.SDKBase"

@@ -9,6 +9,7 @@ using UnityEngine;
 using VRC.SDK3.Avatars.Components;
 
 [assembly: ExportsPlugin(typeof(NdmfPlugin))]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("com.bhaptics.vrchat-avatar.Tests.Ndmf")]
 
 namespace bHaptics.VRChatAvatar
 {
@@ -22,18 +23,29 @@ namespace bHaptics.VRChatAvatar
         [InitializeOnLoadMethod]
         private static void Register()
         {
-            // Apply on Build is the user's NDMF setting; with it off, no pass runs at upload.
-            Platforms.BuildSelectsSets = () => Config.ApplyOnBuild;
+            Platforms.BuildSelectsSets = () => RunsPasses(EditorApplication.isPlayingOrWillChangePlaymode);
             Config.OnChange += Platforms.NotifyBuildSelectsSetsChanged;
             IndicatorPlanner.OtherToolsParameters = GetOtherToolsParameters;
+        }
+
+        /// Get whether NDMF runs its passes, by the user's NDMF settings: Apply on Play in Play Mode, Apply on Build
+        /// at upload. NDMF's own hook decides the same way.
+        internal static bool RunsPasses(bool isPlayMode)
+        {
+            if (isPlayMode)
+            {
+                return Config.ApplyOnPlay;
+            }
+
+            return Config.ApplyOnBuild;
         }
 
         /// Get the synced parameters NDMF plugins such as Modular Avatar report for the avatar, which they add in the
         /// upload. The planner counts the avatar's own Expression Parameters itself.
         private static IEnumerable<(string name, int bits)> GetOtherToolsParameters(Transform avatarRoot)
         {
-            // With Apply on Build off, no plugin runs at upload.
-            if (!Config.ApplyOnBuild)
+            // With NDMF off for this build, no plugin runs.
+            if (!RunsPasses(EditorApplication.isPlayingOrWillChangePlaymode))
             {
                 return Enumerable.Empty<(string, int)>();
             }
