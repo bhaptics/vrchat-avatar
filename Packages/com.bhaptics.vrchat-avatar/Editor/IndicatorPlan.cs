@@ -36,6 +36,10 @@ namespace bHaptics.VRChatAvatar
             || fxParametersToRemove.Count > 0 || fxParametersToRetype.Count > 0;
         public bool ChangesParameters => boolsToAdd.Count > 0 || boolsToFix.Count > 0 || boolsToRemove.Count > 0;
         public bool IsUpToDate => !ChangesFx && !ChangesParameters;
+        // The slots hold nothing of ours or the legacy package's, so a tool that only merges can add all of it.
+        public bool StartsClean => layersToAdd.Count == layers.Count && boolsToAdd.Count == bools.Count
+            && layersToReplace.Count == 0 && layersToRemove.Count == 0 && legacyLayersToRemove.Count == 0
+            && fxParametersToRemove.Count == 0 && fxParametersToRetype.Count == 0 && boolsToFix.Count == 0 && boolsToRemove.Count == 0;
         // Apply writes all our layers again whenever it changes the FX, so those already there lose any edits.
         public int LayersRewritten => ChangesFx ? layers.Count - layersToAdd.Count : 0;
         // An indicator without its current layer keeps the scene's full bone scale, so it uploads lit for everyone.

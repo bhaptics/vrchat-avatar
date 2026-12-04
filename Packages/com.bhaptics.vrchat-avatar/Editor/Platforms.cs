@@ -1,6 +1,7 @@
 using System;
 using UnityEditor;
 using UnityEngine;
+using VRC.SDK3.Avatars.Components;
 
 namespace bHaptics.VRChatAvatar
 {
@@ -22,6 +23,35 @@ namespace bHaptics.VRChatAvatar
         internal static bool SelectsSetsInBuild()
         {
             return BuildSelectsSets != null && BuildSelectsSets();
+        }
+
+        internal const string Ndmf = "NDMF";
+        internal const string VRCFury = "VRCFury";
+
+        /// Set by the VRCFury assembly on load: returns true when VRCFury builds the avatar at upload, so the callback
+        /// before it can hand it the indicators.
+        internal static Func<Transform, bool> VRCFuryBuilds;
+
+        /// Returns the tool with which the upload selects setup's receiver sets and adds its indicators, NDMF or
+        /// VRCFury; null when Switch Receivers and Apply do. VRCFury only adds, so it takes slots holding none of ours.
+        internal static string GetBuildTool(HapticsSetup setup, IndicatorPlan plan)
+        {
+            if (SelectsSetsInBuild())
+            {
+                return Ndmf;
+            }
+
+            if (VRCFuryBuilds == null || !plan.StartsClean || setup.GetComponent<VRCAvatarDescriptor>() == null)
+            {
+                return null;
+            }
+
+            if (!VRCFuryBuilds(setup.transform))
+            {
+                return null;
+            }
+
+            return VRCFury;
         }
 
         /// Returns true when the build target is Android or iOS, which upload the Quest set (v2m).
