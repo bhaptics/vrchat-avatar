@@ -14,7 +14,7 @@ namespace bHaptics.VRChatAvatar
     {
         internal const string Prefix = "bHaptics/"; // our layers and synced Bools
         internal const string IsLocal = "IsLocal";
-        private const string ReceiverPrefix = "bOSC/";
+        internal const string ReceiverPrefix = "bOSC/";
         internal const string LegacyLayerPrefix = "bHapticsOSC__"; // the legacy package's indicator layers
         internal const string NotOnRoot = "Put bHaptics Setup on the avatar root, next to its VRC Avatar Descriptor.";
         // Prefixes of parameters ours to clean: the contract, our Bools, and legacy schemas the Players must not see.

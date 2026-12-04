@@ -187,7 +187,7 @@ namespace bHaptics.VRChatAvatar
 
         /// Returns the Write Defaults most of the controller's own
         /// states use, so our layers match; off when it has none.
-        private static bool GetWriteDefaults(AnimatorController fx)
+        internal static bool GetWriteDefaults(AnimatorController fx)
         {
             var states = fx.layers.Where(l => !IsOurs(l.name) && l.stateMachine != null).SelectMany(l => l.stateMachine.states).Select(s => s.state).Where(s => s != null).ToList();
             return states.Count(s => s.writeDefaultValues) > states.Count / 2f;

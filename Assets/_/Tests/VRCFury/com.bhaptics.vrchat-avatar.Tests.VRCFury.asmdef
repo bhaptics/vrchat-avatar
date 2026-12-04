@@ -1,0 +1,38 @@
+{
+    "name": "com.bhaptics.vrchat-avatar.Tests.VRCFury",
+    "rootNamespace": "bHaptics.VRChatAvatar.Tests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "com.bhaptics.vrchat-avatar",
+        "com.bhaptics.vrchat-avatar.Editor",
+        "com.bhaptics.vrchat-avatar.Editor.VRCFury",
+        "com.vrcfury.api"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "VRCSDK3A.dll",
+        "VRCSDKBase.dll",
+        "VRC.Dynamics.dll",
+        "VRC.SDK3.Dynamics.Contact.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "BHAPTICS_VRCFURY"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.vrcfury.vrcfury",
+            "expression": "[1.1000.0,2.0.0)",
+            "define": "BHAPTICS_VRCFURY"
+        }
+    ],
+    "noEngineReferences": false
+}
