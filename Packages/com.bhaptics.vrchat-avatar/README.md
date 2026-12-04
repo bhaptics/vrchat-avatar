@@ -11,8 +11,8 @@ Full guide: [How to play VRChat with bHaptics](https://bhaptics.notion.site/How-
 - Animator As Code V1 - VRChat, for indicators. VCC installs it with bHaptics Avatar.
 - The bHaptics Player, running while you play
 - Optional: NDMF 1.15 or later, which Modular Avatar installs, or VRCFury. With NDMF's **Apply on
-  Build** on, as it is by default, or with a VRCFury component on the avatar, uploads switch the
-  receivers and add the indicators for you.
+  Build** on, as it is by default, or on an avatar that uses VRCFury, uploads switch the receivers
+  and add the indicators for you.
 
 ## Install
 
@@ -55,8 +55,13 @@ renamed.
 - VRCFury: if a device sits under a Full Controller, add `bOSC/*` and `bHaptics/*` to its Global
   Parameters.
 
-On an avatar with a VRCFury component, uploads hand the indicators to VRCFury, which merges them
-as it builds the avatar; with NDMF's Apply on Build on, NDMF adds them instead. An avatar you
+An avatar uses VRCFury when it has at least one VRCFury component somewhere under its root, such
+as a prefab you added that carries one. Having VRCFury installed in the project isn't enough: an
+avatar with no VRCFury component is one VRCFury doesn't build, so it uses **Apply Indicators**
+and **Switch Receivers Now**. The inspector names the tool that does the work in the upload.
+
+On an avatar that uses VRCFury, uploads hand the indicators to VRCFury, which merges them as it
+builds the avatar; with NDMF's Apply on Build on, NDMF adds them instead. An avatar you
 already clicked **Apply Indicators** on keeps its applied indicators, and you switch its receivers
 yourself. To move it over, put its original FX controller and Expression Parameters back in the
 VRC Avatar Descriptor.
@@ -103,7 +108,8 @@ It lists what it will delete before it does anything.
   layers with it, so uploads leave the indicators out and the inspector says why. Vibration still
   works. Set the Merge Animator to Append to keep them.
 - The 256 synced parameter bits bHaptics checks include the ones Modular Avatar adds during the
-  upload, with NDMF's Apply on Build on, but never VRCFury's. If VRCFury's take the avatar past 256, VRCFury compresses
-  the parameters your menu controls, which then sync more slowly, and fails the upload only when
-  that isn't enough. Turn **Show Indicator** off for a device to free its bits.
+  upload, with NDMF's Apply on Build on, but never VRCFury's. If VRCFury's take the avatar past
+  256, VRCFury compresses the parameters your menu controls, which then sync more slowly, and
+  fails the upload only when that isn't enough. Turn **Show Indicator** off for a device to free
+  its bits.
 - On an avatar without a Humanoid rig, devices are placed at the avatar root.
