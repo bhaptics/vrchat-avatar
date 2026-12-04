@@ -30,6 +30,7 @@ namespace bHaptics.VRChatAvatar
         private HapticsSetup setup;
         private VisualElement root;
         private bool removeOpen;
+        private string buildTool; // the tool whose upload does Switch Receivers' and Apply's work; null when the user does
 
         private DeviceDefinition[] Definitions => catalog.definitions;
 
@@ -97,6 +98,7 @@ namespace bHaptics.VRChatAvatar
 
             // One plan for the build target serves the legacy warning and the Indicator Apply section.
             var plan = IndicatorPlanner.Plan(setup, Platforms.IsBuildTargetMobile());
+            buildTool = Platforms.GetBuildTool(setup, plan);
             ShowSetupMessages();
             ShowPlatform();
             ShowUploadProblems(plan);
@@ -180,9 +182,9 @@ namespace bHaptics.VRChatAvatar
             Show("legacy-fx", layers > 0);
             root.Q<Label>("legacy-fx").text = $"• {layers} layers in the FX. Apply Indicators removes them.";
             // The build takes them out wherever Apply could, whether or not it adds the indicators.
-            if (Platforms.SelectsSetsInBuild() && !plan.fxUneditable)
+            if (buildTool != null && !plan.fxUneditable)
             {
-                root.Q<Label>("legacy-fx").text = $"• {layers} layers in the FX. NDMF leaves them out of the upload.";
+                root.Q<Label>("legacy-fx").text = $"• {layers} layers in the FX. {buildTool} leaves them out of the upload.";
             }
 
             Show("legacy-folder", folder != null);
@@ -233,13 +235,14 @@ namespace bHaptics.VRChatAvatar
 
             var isMobile = Platforms.IsBuildTargetMobile();
             var aacMissing = plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null;
-            var inBuild = Platforms.SelectsSetsInBuild();
+            var inBuild = buildTool != null;
 
             var bar = root.Q<ProgressBar>("bits-bar");
             bar.value = plan.bitsAfter;
             bar.title = $"{plan.bitsAfter} / {VRCExpressionParameters.MAX_PARAMETER_COST} bits, bHaptics {plan.bools.Count}";
 
             Show("ndmf-indicators", inBuild);
+            root.Q<MessageBox>("ndmf-indicators").text = $"{buildTool} adds the indicators in the upload, so you don't have to apply them.";
             Show("indicators-lit", !inBuild && plan.LeavesIndicatorsLit);
             Show("quest-indicators", isMobile && plan.bools.Count > 0);
             Show("aac-missing", aacMissing);
@@ -379,10 +382,10 @@ namespace bHaptics.VRChatAvatar
             Show("platform-mismatch", Platforms.HasMismatch(setup, isMobile));
             var mismatch = root.Q<MessageBox>("platform-mismatch");
             var setFor = isMobile ? "PC" : "Quest";
-            if (Platforms.SelectsSetsInBuild())
+            if (buildTool != null)
             {
                 mismatch.messageType = HelpBoxMessageType.Info;
-                mismatch.text = $"Receivers are set up for {setFor}, but the build target is {target}. NDMF switches them in the upload, so you don't have to.";
+                mismatch.text = $"Receivers are set up for {setFor}, but the build target is {target}. {buildTool} switches them in the upload, so you don't have to.";
                 return;
             }
 
@@ -396,7 +399,7 @@ namespace bHaptics.VRChatAvatar
         {
             var isMobile = Platforms.IsBuildTargetMobile();
             List<UploadChecks.Problem> problems;
-            if (Platforms.SelectsSetsInBuild())
+            if (buildTool != null)
             {
                 // The build rebuilds the FX for the build target wherever Apply could edit it, even when it leaves
                 // the indicators out.

@@ -73,7 +73,7 @@ namespace bHaptics.VRChatAvatar
         {
             if (work.plan == null)
             {
-                LeaveOutIndicators(setup, IndicatorPlanner.NotOnRoot);
+                IndicatorApplier.LeaveOutIndicators(setup, IndicatorPlanner.NotOnRoot);
                 return;
             }
 
@@ -85,7 +85,7 @@ namespace bHaptics.VRChatAvatar
                 return;
             }
 
-            LeaveOutIndicators(setup, string.Join(" ", work.plan.blockers));
+            IndicatorApplier.LeaveOutIndicators(setup, string.Join(" ", work.plan.blockers));
             // Ours still come out of the FX wherever Apply could edit it, so no other schema is left behind, and the Bools
             // go in as a Quest build declares them, so a PC build missing only its layers keeps their positions.
             if (descriptor != null && !work.fallback.fxUneditable)
@@ -112,20 +112,6 @@ namespace bHaptics.VRChatAvatar
             if (plan.layers.Count > 0)
             {
                 AddLayers(animators, fx, plan, avatarRoot, writeDefaults);
-            }
-        }
-
-        /// Without their layers the indicators would upload lit for everyone, so they don't upload at all.
-        private static void LeaveOutIndicators(HapticsSetup setup, string reason)
-        {
-            Debug.LogWarning($"[bHaptics] Indicators were left out of the upload: {reason}", setup);
-            foreach (var device in setup.devices)
-            {
-                // A device of another avatar still points at the originals.
-                if (device.pcIndicatorObject != null && device.pcIndicatorObject.transform.IsChildOf(setup.transform))
-                {
-                    Object.DestroyImmediate(device.pcIndicatorObject);
-                }
             }
         }
 

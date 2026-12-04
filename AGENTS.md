@@ -38,8 +38,14 @@ but the OSC contract below. It is in early development.
   assembly, `com.bhaptics.vrchat-avatar.Editor.Ndmf`, and its tests in
   `com.bhaptics.vrchat-avatar.Tests.Ndmf`; both compile only with NDMF `>=1.15.0 <2.0.0-a`
   installed (`versionDefines`; Unity orders prereleases as semver, so `-a` keeps 2.0 betas out).
-  On load the plugin sets `Platforms.BuildSelectsSets` to NDMF's
-  Apply on Build setting.
+  On load the plugin sets `Platforms.BuildSelectsSets` to whether NDMF runs: Apply on Build at
+  upload, Apply on Play in Play Mode.
+- VRCFury is optional, and `package.json` doesn't list it. Its build callback lives in its own
+  editor assembly, `com.bhaptics.vrchat-avatar.Editor.VRCFury`, and its tests in
+  `com.bhaptics.vrchat-avatar.Tests.VRCFury`; both compile only with VRCFury `>=1.1529.0 <2.0.0`
+  installed (`versionDefines`; only 1.1529 is measured). It uses VRCFury's public API
+  (`com.vrcfury.api`) and nothing else: VRCFury's own types are internal, so its components are
+  found by type name. On load it sets `Platforms.VRCFuryBuilds`.
 - Call out any change to `package.json`, `Packages/vpm-manifest.json` or `Packages/manifest.json`;
   it changes what gets installed.
 
@@ -115,8 +121,8 @@ dependencies and works without NDMF.
 
 Scene changes (adding, removing or resetting a device, switching receiver sets) take effect at
 once and are recorded for Undo. Apply is only for the FX and Expression Parameters changes that
-indicators need; with NDMF's Apply on Build on, the build makes them instead (see Indicators), and
-the inspector offers no Apply.
+indicators need; with NDMF's Apply on Build on, or on an avatar VRCFury builds, the build makes
+them instead (see Indicators and VRCFury builds), and the inspector offers no Apply.
 
 Rules any design has to keep:
 - **References, not names.** Hold assets and scene objects by reference (object fields,
@@ -219,6 +225,16 @@ Rules any design has to keep:
   as MA report through NDMF's parameter introspection; VRCFury's go unseen, and the README says
   so. Our Bools are reported there too, for MA's parameter usage; MA reads that list in the build
   only to rename parameters.
+- **VRCFury builds.** When NDMF doesn't run and VRCFury builds the avatar (a VRCFury component
+  that isn't EditorOnly, the setup on the descriptor's object, and nothing of ours in the FX or
+  Expression Parameters slots), an `IVRCSDKPreprocessAvatarCallback` at -20000, before NDMF
+  (-11000) and VRCFury (-10000), does the build's work: it switches the sets and adds a VRCFury
+  Full Controller holding our layers and Bools as assets in memory, with `bOSC/*` and `bHaptics/*`
+  as global parameters so VRCFury doesn't rename them. VRCFury merges it and nothing is saved in
+  the project. Where Apply would refuse, it leaves the indicators out as the NDMF build does. An
+  avatar with applied indicators stays on Apply. `Platforms.GetBuildTool` names the tool that
+  does the build's work, and the inspector's texts follow it. VRCFury and NDMF run the build
+  callbacks on entering Play Mode too, so exactly one of the two paths must engage there.
 - **Inspector.** UI Toolkit, with the layout in UXML/USS; code only shows, hides and fills it.
   Unity draws the component header and its ⋮ menu: we can only append items
   (`[MenuItem("CONTEXT/HapticsSetup/…")]`), and the ? icon comes from `[HelpURL]`. UI text is

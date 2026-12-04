@@ -187,10 +187,25 @@ namespace bHaptics.VRChatAvatar
 
         /// Returns the Write Defaults most of the controller's own
         /// states use, so our layers match; off when it has none.
-        private static bool GetWriteDefaults(AnimatorController fx)
+        internal static bool GetWriteDefaults(AnimatorController fx)
         {
             var states = fx.layers.Where(l => !IsOurs(l.name) && l.stateMachine != null).SelectMany(l => l.stateMachine.states).Select(s => s.state).Where(s => s != null).ToList();
             return states.Count(s => s.writeDefaultValues) > states.Count / 2f;
+        }
+
+        /// Take setup's indicators out of a build's copy of the avatar. Without their layers they would upload lit
+        /// for everyone, so they don't upload at all.
+        internal static void LeaveOutIndicators(HapticsSetup setup, string reason)
+        {
+            Debug.LogWarning($"[bHaptics] Indicators were left out of the upload: {reason}", setup);
+            foreach (var device in setup.devices)
+            {
+                // A device of another avatar still points at the originals.
+                if (device.pcIndicatorObject != null && device.pcIndicatorObject.transform.IsChildOf(setup.transform))
+                {
+                    Object.DestroyImmediate(device.pcIndicatorObject);
+                }
+            }
         }
 
         /// Returns true for the names of our layers and the legacy package's, which Apply replaces.

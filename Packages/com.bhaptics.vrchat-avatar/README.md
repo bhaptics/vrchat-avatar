@@ -10,8 +10,9 @@ Full guide: [How to play VRChat with bHaptics](https://bhaptics.notion.site/How-
 - Unity 2022.3 and VRChat SDK - Avatars 3.10.0 or later
 - Animator As Code V1 - VRChat, for indicators. VCC installs it with bHaptics Avatar.
 - The bHaptics Player, running while you play
-- Optional: NDMF 1.15 or later, which Modular Avatar installs. With its **Apply on Build** on, as
-  it is by default, uploads switch the receivers and add the indicators for you.
+- Optional: NDMF 1.15 or later, which Modular Avatar installs, or VRCFury. With NDMF's **Apply on
+  Build** on, as it is by default, or on an avatar that uses VRCFury, uploads switch the receivers
+  and add the indicators for you.
 
 ## Install
 
@@ -25,7 +26,7 @@ Add the bHaptics listing to VCC or ALCOM (`https://vpm.bhaptics.com/index.json`)
 3. Open each device's row and adjust its **Offset** so the device sits where you wear it. **Show
    Mesh** shows the device model to help.
 4. Click **Apply Indicators** so the spots you're touched on light up, for you and for others.
-   With NDMF, skip this: the upload adds them.
+   With NDMF or VRCFury, skip this: the upload adds them.
 5. Upload as usual.
 
 Every change can be undone with Ctrl+Z.
@@ -34,7 +35,7 @@ Every change can be undone with Ctrl+Z.
 
 Each device carries receivers for both platforms, and the build target decides which set uploads.
 After you switch the build target, click **Switch Receivers Now**; uploads are blocked until you do.
-With NDMF, the upload switches them for you.
+With NDMF or VRCFury, the upload switches them for you.
 On Quest, VRChat allows at most 16 contacts that aren't Local Only.
 
 Indicators don't show on Quest yet; we're looking into showing them there. The Quest build still
@@ -53,6 +54,17 @@ renamed.
   `bOSC/` and `bHaptics/` parameters.
 - VRCFury: if a device sits under a Full Controller, add `bOSC/*` and `bHaptics/*` to its Global
   Parameters.
+
+An avatar uses VRCFury when it has at least one VRCFury component somewhere under its root, such
+as a prefab you added that carries one. Having VRCFury installed in the project isn't enough: an
+avatar with no VRCFury component is one VRCFury doesn't build, so it uses **Apply Indicators**
+and **Switch Receivers Now**. The inspector names the tool that does the work in the upload.
+
+On an avatar that uses VRCFury, uploads hand the indicators to VRCFury, which merges them as it
+builds the avatar; with NDMF's Apply on Build on, NDMF adds them instead. An avatar you
+already clicked **Apply Indicators** on keeps its applied indicators, and you switch its receivers
+yourself. To move it over, put its original FX controller and Expression Parameters back in the
+VRC Avatar Descriptor.
 
 Avatar Optimizer's Trace and Optimize keeps the receivers: the package ships the description it
 needs.
@@ -75,9 +87,9 @@ takes one synced parameter bit; Apply refuses to take the avatar past VRChat's 2
 An avatar without an Expressions Menu of its own gets an empty one, since the VRChat SDK won't
 upload Expression Parameters without a menu. It replaces VRChat's default emotes.
 
-With NDMF there's nothing to apply: each upload writes the indicators into the avatar it builds
-and saves nothing in your project. When something keeps it from that, such as going past 256
-bits, the upload goes ahead without the indicators and the inspector says why.
+With NDMF or VRCFury there's nothing to apply: each upload writes the indicators into the avatar
+it builds and saves nothing in your project. When something keeps it from that, such as going
+past 256 bits, the upload goes ahead without the indicators and the inspector says why.
 
 ## Removing
 
@@ -95,8 +107,9 @@ It lists what it will delete before it does anything.
 - A Modular Avatar Merge Animator that replaces the FX (Replace mode) would drop the indicators'
   layers with it, so uploads leave the indicators out and the inspector says why. Vibration still
   works. Set the Merge Animator to Append to keep them.
-- With NDMF, the 256 synced parameter bits bHaptics checks include the ones Modular Avatar adds
-  during the upload, but not VRCFury's. If VRCFury's take the avatar past 256, VRCFury compresses
-  the parameters your menu controls, which then sync more slowly, and fails the upload only when
-  that isn't enough. Turn **Show Indicator** off for a device to free its bits.
+- The 256 synced parameter bits bHaptics checks include the ones Modular Avatar adds during the
+  upload, with NDMF's Apply on Build on, but never VRCFury's. If VRCFury's take the avatar past
+  256, VRCFury compresses the parameters your menu controls, which then sync more slowly, and
+  fails the upload only when that isn't enough. Turn **Show Indicator** off for a device to free
+  its bits.
 - On an avatar without a Humanoid rig, devices are placed at the avatar root.
