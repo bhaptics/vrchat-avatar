@@ -13,7 +13,7 @@ to use this version.
 - Devices placed from the avatar's rig: TactVisor, TactSuit Pro and Air, TactSleeve and TactGlove.
 - Device models to place devices by eye, and indicators that light up where you're touched, for
   you and for others (PC).
-- PC and Quest receivers on every device, and **Switch Receivers** to match the build target.
+- PC and Quest receivers on every device, and **Switch Receivers Now** to match the build target.
 - **Apply Indicators**, which works on copies of the FX controller and Expression Parameters and
   never edits the originals.
 - Upload checks that stop an avatar the Player would misread: PC and Quest receivers together,
@@ -22,7 +22,7 @@ to use this version.
 - **Remove bHaptics from Avatar**, listing what it deletes first.
 - Warnings for what the legacy package left on the avatar and in the project.
 - With NDMF's Apply on Build on, uploads switch each device's receivers to the build target and
-  add the indicators to the avatar being built, so Switch Receivers and Apply Indicators aren't
+  add the indicators to the avatar being built, so Switch Receivers Now and Apply Indicators aren't
   needed and nothing is saved in the project. When the indicators can't be added, such as under a
   Modular Avatar Merge Animator that replaces the FX, the upload leaves them out instead of
   showing them lit. The 256-bit check counts the synced parameters Modular Avatar adds, and

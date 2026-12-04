@@ -33,7 +33,7 @@ Every change can be undone with Ctrl+Z.
 ## PC and Quest
 
 Each device carries receivers for both platforms, and the build target decides which set uploads.
-After you switch the build target, click **Switch Receivers**; uploads are blocked until you do.
+After you switch the build target, click **Switch Receivers Now**; uploads are blocked until you do.
 With NDMF, the upload switches them for you.
 On Quest, VRChat allows at most 16 contacts that aren't Local Only.
 
