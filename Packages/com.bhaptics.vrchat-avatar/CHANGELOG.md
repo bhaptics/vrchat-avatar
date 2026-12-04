@@ -27,6 +27,9 @@ to use this version.
   Modular Avatar Merge Animator that replaces the FX, the upload leaves them out instead of
   showing them lit. The 256-bit check counts the synced parameters Modular Avatar adds, and
   Modular Avatar's parameter usage counts bHaptics'.
+- On an avatar with a VRCFury component, uploads do the same through VRCFury when NDMF doesn't:
+  they switch the receivers and hand VRCFury the indicators to merge. An avatar with applied
+  indicators stays as it is.
 - An Avatar Optimizer asset description that keeps the receivers, and `ParameterExclusions.txt`
   for DexProtect.
 
