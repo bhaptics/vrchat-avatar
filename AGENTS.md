@@ -42,7 +42,7 @@ but the OSC contract below. It is in early development.
   upload, Apply on Play in Play Mode.
 - VRCFury is optional, and `package.json` doesn't list it. Its build callback lives in its own
   editor assembly, `com.bhaptics.vrchat-avatar.Editor.VRCFury`, and its tests in
-  `com.bhaptics.vrchat-avatar.Tests.VRCFury`; both compile only with VRCFury `>=1.1000.0 <2.0.0`
+  `com.bhaptics.vrchat-avatar.Tests.VRCFury`; both compile only with VRCFury `>=1.1529.0 <2.0.0`
   installed (`versionDefines`; only 1.1529 is measured). It uses VRCFury's public API
   (`com.vrcfury.api`) and nothing else: VRCFury's own types are internal, so its components are
   found by type name. On load it sets `Platforms.VRCFuryBuilds`.
