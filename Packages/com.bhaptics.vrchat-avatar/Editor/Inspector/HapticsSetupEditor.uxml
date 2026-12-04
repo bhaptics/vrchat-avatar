@@ -6,7 +6,7 @@
         <ui:VisualElement name="remove-top" />
         <bHaptics.VRChatAvatar.MessageBox name="platform-mismatch" message-type="Error">
             <ui:VisualElement class="bh-buttons">
-                <ui:Button name="switch-receivers" text="Switch Receivers" />
+                <ui:Button name="switch-receivers" text="Switch Receivers Now" />
             </ui:VisualElement>
         </bHaptics.VRChatAvatar.MessageBox>
         <bHaptics.VRChatAvatar.MessageBox name="upload-blocked" message-type="Error" />

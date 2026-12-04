@@ -83,7 +83,7 @@ namespace bHaptics.VRChatAvatar
 
             var pc = haptic.Where(receiver => receiver.parameter.StartsWith("bOSC/v2/")).ToList();
             var quest = haptic.Where(receiver => receiver.parameter.StartsWith("bOSC/v2m/")).ToList();
-            const string remedy = "Switch Receivers in bHaptics Setup, or delete the ones that aren't a device's.";
+            const string remedy = "Click Switch Receivers Now in bHaptics Setup, or delete the ones that aren't a device's.";
             if (pc.Count > 0 && quest.Count > 0)
             {
                 // Name the set that's wrong for the build target: that's the one to take out.
