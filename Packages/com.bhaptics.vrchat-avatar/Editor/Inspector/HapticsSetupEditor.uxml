@@ -6,7 +6,7 @@
         <ui:VisualElement name="remove-top" />
         <bHaptics.VRChatAvatar.MessageBox name="platform-mismatch" message-type="Error">
             <ui:VisualElement class="bh-buttons">
-                <ui:Button name="switch-receivers" text="Switch Receivers" />
+                <ui:Button name="switch-receivers" text="Switch Receivers Now" />
             </ui:VisualElement>
         </bHaptics.VRChatAvatar.MessageBox>
         <bHaptics.VRChatAvatar.MessageBox name="upload-blocked" message-type="Error" />
@@ -31,9 +31,10 @@
         </bHaptics.VRChatAvatar.InfoField>
         <ui:VisualElement name="indicators">
             <ui:Label text="Indicator Apply" class="bh-section-header" />
+            <bHaptics.VRChatAvatar.MessageBox name="ndmf-indicators" message-type="Info" text="NDMF adds the indicators in the upload, so you don&apos;t have to apply them." />
             <bHaptics.VRChatAvatar.MessageBox name="indicators-lit" message-type="Warning" text="Indicators show lit to everyone until they&apos;re applied." />
             <bHaptics.VRChatAvatar.MessageBox name="quest-indicators" message-type="Info" text="Indicators show on PC only for now. The Quest build keeps their synced parameters, so PC and Quest stay in step." />
-            <bHaptics.VRChatAvatar.MessageBox name="aac-missing" message-type="Warning" text="Animator As Code isn&apos;t installed, so indicators can&apos;t be applied. Add the bHaptics listing to VCC, then install Animator As Code V1 - VRChat from it.">
+            <bHaptics.VRChatAvatar.MessageBox name="aac-missing" message-type="Warning" text="Animator As Code isn&apos;t installed, so indicators can&apos;t be added to the avatar. Add the bHaptics listing to VCC, then install Animator As Code V1 - VRChat from it.">
                 <ui:VisualElement class="bh-buttons">
                     <ui:Button name="aac-vcc" text="Add to VCC" />
                     <ui:Button name="aac-copy" text="Copy URL" />
@@ -45,7 +46,7 @@
             <bHaptics.VRChatAvatar.MessageBox name="apply-will" message-type="Info" text="Apply will:" class="bh-message--titled">
                 <ui:VisualElement name="apply-lines" />
             </bHaptics.VRChatAvatar.MessageBox>
-            <ui:VisualElement class="bh-right">
+            <ui:VisualElement name="apply-row" class="bh-right">
                 <ui:Label name="apply-status" class="bh-status" />
                 <ui:Button name="apply" text="Apply Indicators" />
             </ui:VisualElement>

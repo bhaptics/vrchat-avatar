@@ -16,32 +16,69 @@ namespace bHaptics.VRChatAvatar
         internal const string IsLocal = "IsLocal";
         private const string ReceiverPrefix = "bOSC/";
         internal const string LegacyLayerPrefix = "bHapticsOSC__"; // the legacy package's indicator layers
+        internal const string NotOnRoot = "Put bHaptics Setup on the avatar root, next to its VRC Avatar Descriptor.";
         // Prefixes of parameters ours to clean: the contract, our Bools, and legacy schemas the Players must not see.
         private static readonly string[] OwnedPrefixes = { ReceiverPrefix, Prefix, "bOSC_v1_", "bHapticsOSC_" };
         // VRChat's default expressions, which an avatar without its own uses; Apply starts from copies of them.
         internal const string DefaultParametersPath = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Expressions Menu/DefaultExpressionParameters.asset";
         internal const string DefaultMenuPath = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Expressions Menu/DefaultExpressionsMenu.asset";
+        // Found by name, so the package needs no Modular Avatar; a renamed type or field just goes unseen.
+        private const string MergeAnimatorType = "nadena.dev.modular_avatar.core.ModularAvatarMergeAnimator, nadena.dev.modular-avatar.core";
+
+        /// Set by the NDMF assembly on load: the synced parameters, with their bits, that tools running in the upload,
+        /// such as Modular Avatar, report for the avatar. They count toward the same 256 bits as ours.
+        internal static System.Func<Transform, IEnumerable<(string name, int bits)>> OtherToolsParameters;
 
         /// Plan Apply for setup on PC or Quest. Quest gets no layers but declares the same Bools, since VRChat matches
         /// synced parameters across platforms by position.
         public static IndicatorPlan Plan(HapticsSetup setup, bool isMobile)
         {
-            return Plan(setup, isMobile, false);
+            return Plan(setup, isMobile, false, false);
+        }
+
+        /// Plan the Bools without the layers, as every Quest build does. A build falls back to this when its layers
+        /// can't be written, so the Bools keep their positions on both platforms and ours still come out of the FX.
+        internal static IndicatorPlan PlanBoolsOnly(HapticsSetup setup, bool isMobile)
+        {
+            return Plan(setup, isMobile, false, true);
         }
 
         /// Plan taking every bHaptics layer, FX parameter and Bool out, as Remove bHaptics from Avatar does.
         public static IndicatorPlan PlanRemoval(HapticsSetup setup)
         {
-            return Plan(setup, Platforms.IsBuildTargetMobile(), true);
+            return Plan(setup, Platforms.IsBuildTargetMobile(), true, false);
         }
 
-        private static IndicatorPlan Plan(HapticsSetup setup, bool isMobile, bool removing)
+        /// Returns the Modular Avatar Merge Animator that replaces the FX in the build, dropping our layers; null when
+        /// none does. Inactive ones count, as Modular Avatar counts them; EditorOnly ones are gone by then.
+        private static Component FindFxReplacement(Transform avatarRoot)
+        {
+            var type = System.Type.GetType(MergeAnimatorType);
+            if (type == null)
+            {
+                return null;
+            }
+
+            var mode = type.GetField("mergeAnimatorMode");
+            var layerType = type.GetField("layerType");
+            if (mode == null || layerType == null)
+            {
+                return null;
+            }
+
+            return avatarRoot.GetComponentsInChildren(type, true).FirstOrDefault(merge =>
+                mode.GetValue(merge).ToString() == "Replace"
+                && layerType.GetValue(merge) is VRCAvatarDescriptor.AnimLayerType.FX
+                && !UploadChecks.IsEditorOnly(merge, avatarRoot));
+        }
+
+        private static IndicatorPlan Plan(HapticsSetup setup, bool isMobile, bool removing, bool boolsOnly)
         {
             var plan = new IndicatorPlan();
             var descriptor = setup.GetComponent<VRCAvatarDescriptor>();
             if (descriptor == null)
             {
-                plan.blockers.Add("Put bHaptics Setup on the avatar root, next to its VRC Avatar Descriptor.");
+                plan.blockers.Add(NotOnRoot);
                 return plan;
             }
 
@@ -64,6 +101,13 @@ namespace bHaptics.VRChatAvatar
                     continue;
                 }
 
+                // Without layers only the Bools are declared, and they come from the definition, not the PC indicator.
+                if (isMobile || boolsOnly)
+                {
+                    bools.AddRange(device.definition.pc.Select(Indicators.GetParameterName));
+                    continue;
+                }
+
                 var layers = GetLayers(setup.transform, device);
                 if (layers == null)
                 {
@@ -72,10 +116,13 @@ namespace bHaptics.VRChatAvatar
                 }
 
                 bools.AddRange(layers.Select(layer => layer.name));
-                if (!isMobile)
-                {
-                    plan.layers.AddRange(layers);
-                }
+                plan.layers.AddRange(layers);
+            }
+
+            var replacement = plan.layers.Count > 0 ? FindFxReplacement(setup.transform) : null;
+            if (replacement != null)
+            {
+                plan.blockers.Add($"The Modular Avatar Merge Animator on {replacement.name} replaces the FX, and the indicators' layers with it. Set it to Append, or turn Show Indicator off.");
             }
 
             if (!plan.fxUneditable)
@@ -83,7 +130,7 @@ namespace bHaptics.VRChatAvatar
                 PlanFx(plan, isMobile);
             }
 
-            PlanBools(plan, bools);
+            PlanBools(plan, bools, setup.transform);
             plan.copiesDefaultMenu = plan.boolsToAdd.Count > 0 && (!descriptor.customExpressions || descriptor.expressionsMenu == null);
             if (plan.copiesDefaultMenu && AssetDatabase.LoadAssetAtPath<VRCExpressionsMenu>(DefaultMenuPath) == null)
             {
@@ -136,7 +183,26 @@ namespace bHaptics.VRChatAvatar
 
         private static bool HasIndicator(HapticsSetup setup, HapticDevice device)
         {
-            return device.definition != null && device.definition.pcIndicatorModel != null && device.showIndicator && setup.IsOnThisAvatar(device);
+            return device.definition != null && device.definition.pcIndicatorModel != null && device.showIndicator
+                && setup.IsOnThisAvatar(device) && Uploads(setup, device);
+        }
+
+        /// Get the Bools setup's indicators take, without planning the rest; none when setup isn't on an avatar root.
+        internal static IEnumerable<string> GetBools(HapticsSetup setup)
+        {
+            if (setup.GetComponent<VRCAvatarDescriptor>() == null)
+            {
+                return Enumerable.Empty<string>();
+            }
+
+            return setup.devices.Where(device => HasIndicator(setup, device)).SelectMany(device => device.definition.pc.Select(Indicators.GetParameterName));
+        }
+
+        /// Returns false for a device whose root is gone or under an EditorOnly tag. It doesn't upload, so it gets no
+        /// indicator, and the inspector counts what a build writes.
+        private static bool Uploads(HapticsSetup setup, HapticDevice device)
+        {
+            return device.deviceRoot != null && !UploadChecks.IsEditorOnly(device.deviceRoot, setup.transform);
         }
 
         /// Get a layer per PC node of device, its bone matched through the model's bone order. Returns null when the
@@ -409,7 +475,7 @@ namespace bHaptics.VRChatAvatar
             return plan.parameters != null ? plan.parameters : AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(DefaultParametersPath);
         }
 
-        private static void PlanBools(IndicatorPlan plan, List<string> bools)
+        private static void PlanBools(IndicatorPlan plan, List<string> bools, Transform avatarRoot)
         {
             var source = GetSourceParameters(plan);
             // The defaults sit in the SDK's samples, which a later SDK may move.
@@ -433,15 +499,28 @@ namespace bHaptics.VRChatAvatar
             // own; the SDK refuses a menu whose parameter is gone.
             plan.boolsToRemove.AddRange(existing.Where(name => Indicators.IsParameterName(name) && !bools.Contains(name)));
 
-            plan.bitsBefore = source.CalcTotalCost();
+            var otherBits = CountOtherToolsBits(avatarRoot, existing);
+            plan.bitsBefore = source.CalcTotalCost() + otherBits;
             var removedBits = source.parameters.Where(p => plan.boolsToRemove.Contains(p.name) && p.networkSynced).Sum(p => p.GetBitWidthByType());
             var fixedBits = source.parameters.Where(p => plan.boolsToFix.Contains(p.name)).Sum(p => 1 - (p.networkSynced ? p.GetBitWidthByType() : 0));
             plan.bitsAfter = plan.bitsBefore + plan.boolsToAdd.Count - removedBits + fixedBits;
             // Only bits Apply adds are refused: an avatar already past the limit can still have ours taken out.
             if (plan.bitsAfter > VRCExpressionParameters.MAX_PARAMETER_COST && plan.bitsAfter > plan.bitsBefore)
             {
-                plan.blockers.Add($"Indicators would take the avatar's synced parameters to {plan.bitsAfter} of {VRCExpressionParameters.MAX_PARAMETER_COST} bits. Turn some indicators off.");
+                var fromOthers = otherBits > 0 ? $", {otherBits} of them from other tools such as Modular Avatar" : "";
+                plan.blockers.Add($"Indicators would take the avatar's synced parameters to {plan.bitsAfter} of {VRCExpressionParameters.MAX_PARAMETER_COST} bits{fromOthers}. Turn some indicators off.");
             }
+        }
+
+        /// Count the bits other tools add in the upload. A name the avatar or bHaptics declares counts once, there.
+        private static int CountOtherToolsBits(Transform avatarRoot, List<string> declared)
+        {
+            if (OtherToolsParameters == null)
+            {
+                return 0;
+            }
+
+            return OtherToolsParameters(avatarRoot).Where(p => !declared.Contains(p.name) && !p.name.StartsWith(Prefix)).Sum(p => p.bits);
         }
     }
 }

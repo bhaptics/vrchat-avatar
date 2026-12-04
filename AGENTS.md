@@ -34,6 +34,12 @@ but the OSC contract below. It is in early development.
   bHaptics listing. That assembly only writes layers: on load it sets
   `IndicatorApplier.LayerWriter`, and the core plans, copies and removes without AAC.
   `package.json` lists AAC core and its VRChat extension.
+- NDMF is optional, and `package.json` doesn't list it. Its plugin lives in its own editor
+  assembly, `com.bhaptics.vrchat-avatar.Editor.Ndmf`, and its tests in
+  `com.bhaptics.vrchat-avatar.Tests.Ndmf`; both compile only with NDMF `>=1.15.0 <2.0.0-a`
+  installed (`versionDefines`; Unity orders prereleases as semver, so `-a` keeps 2.0 betas out).
+  On load the plugin sets `Platforms.BuildSelectsSets` to NDMF's
+  Apply on Build setting.
 - Call out any change to `package.json`, `Packages/vpm-manifest.json` or `Packages/manifest.json`;
   it changes what gets installed.
 
@@ -104,12 +110,13 @@ A direction to build in small vertical slices, not a fixed design: one setup com
 avatar (editor-only, `IEditorOnly`) holds the device list → device definitions as data → a planner
 computes what to build without touching the scene → emitters write receivers, parameters and
 indicator layers into a controller they are given → a destructive apply. A scripting API comes
-first and the inspector (UI Toolkit) sits on top. This package stays free of Modular Avatar and
-NDMF dependencies.
+first and the inspector (UI Toolkit) sits on top. This package stays free of Modular Avatar
+dependencies and works without NDMF.
 
 Scene changes (adding, removing or resetting a device, switching receiver sets) take effect at
 once and are recorded for Undo. Apply is only for the FX and Expression Parameters changes that
-indicators need.
+indicators need; with NDMF's Apply on Build on, the build makes them instead (see Indicators), and
+the inspector offers no Apply.
 
 Rules any design has to keep:
 - **References, not names.** Hold assets and scene objects by reference (object fields,
@@ -174,8 +181,11 @@ Rules any design has to keep:
   have no Quest nodes, so their Quest set is empty; both are discontinued and left out of the
   catalog, so Add Device doesn't offer them, but their definitions stay. When the build target
   and the active sets disagree, the inspector shows an error that blocks the build, with a
-  button that switches the sets at once;
-  indicator layers for the new schema then go through Apply.
+  button that switches the sets at once. With NDMF's Apply on Build on, an NDMF pass in
+  FirstChance switches them in the avatar being built, before NDMF removes EditorOnly objects;
+  the inspector then shows a note instead, and lists upload problems as they'll be after the
+  pass. Indicator layers for the new schema then go through Apply, or under NDMF through the
+  build.
 - **Node layout.** PC nodes follow the current products, which drive two contract nodes with one
   motor: the vest's rows 3 and 4 (12+16, 13+17, 14+18, 15+19, front and back) and the forearm's
   0+3, 1+4, 2+5. Each pair is one node holding both nodes' receivers, so older hardware still gets
@@ -194,6 +204,21 @@ Rules any design has to keep:
   ORs all its receivers.
   When the avatar's synced parameters would pass 256
   bits, Apply refuses and asks the user to turn indicators off.
+  With NDMF's Apply on Build on, the build does Apply's work on the avatar being built, for the
+  setup on the avatar root only. It plans in FirstChance, while the FX is still the one the
+  inspector sees (NDMF empties a committed FX when it reopens it, and Modular Avatar commits in
+  Resolving), and writes in Generating, before Modular Avatar merges its animators: our layers
+  into NDMF's FX again every build (AAC writes them into a controller in memory, and NDMF clones
+  them in) and the Bools into a copy of the Expression Parameters in memory, so nothing is saved
+  in the project. NDMF's `RemoveLayer` misses the layers it cloned from the slot; use
+  `RemoveLayers`. Where Apply would refuse, the build leaves the indicators out rather than upload
+  them lit, but still takes our and legacy layers out of the FX, and still declares the Bools when
+  only the layers can't be written. An MA Merge Animator that replaces the FX would drop our
+  layers after we write them, so the planner finds one by type name (no MA dependency) and blocks.
+  With Apply on Build on, the 256-bit check also counts the synced parameters NDMF plugins such
+  as MA report through NDMF's parameter introspection; VRCFury's go unseen, and the README says
+  so. Our Bools are reported there too, for MA's parameter usage; MA reads that list in the build
+  only to rename parameters.
 - **Inspector.** UI Toolkit, with the layout in UXML/USS; code only shows, hides and fills it.
   Unity draws the component header and its ⋮ menu: we can only append items
   (`[MenuItem("CONTEXT/HapticsSetup/…")]`), and the ? icon comes from `[HelpURL]`. UI text is

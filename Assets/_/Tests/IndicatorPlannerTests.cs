@@ -19,10 +19,13 @@ namespace bHaptics.VRChatAvatar.Tests
         private HapticsSetup setup;
         private DeviceDefinition definition;
         private HapticDevice device;
+        private System.Func<Transform, System.Collections.Generic.IEnumerable<(string name, int bits)>> otherToolsParameters;
 
         [SetUp]
         public void SetUp()
         {
+            // The NDMF assembly fills this when NDMF is installed; tests that fake it get it back in TearDown.
+            otherToolsParameters = IndicatorPlanner.OtherToolsParameters;
             avatar = new GameObject("Avatar");
             descriptor = avatar.AddComponent<VRCAvatarDescriptor>();
             setup = avatar.AddComponent<HapticsSetup>();
@@ -33,6 +36,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [TearDown]
         public void TearDown()
         {
+            IndicatorPlanner.OtherToolsParameters = otherToolsParameters;
             // In-memory assets the tests gave the descriptor.
             Object.DestroyImmediate(IndicatorPlanner.FindFx(descriptor));
             Object.DestroyImmediate(descriptor.expressionParameters);
@@ -148,6 +152,95 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void AMergeAnimatorReplacingTheFx_Blocks()
+        {
+            AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.blockers, Has.Some.Contains("replaces the FX"));
+        }
+
+        [Test]
+        public void AMergeAnimatorAppendingToTheFx_DoesntBlock()
+        {
+            AddMergeAnimator(avatar, "Append", VRCAvatarDescriptor.AnimLayerType.FX);
+
+            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
+        }
+
+        [Test]
+        public void AMergeAnimatorReplacingAnotherLayer_DoesntBlock()
+        {
+            AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.Gesture);
+
+            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
+        }
+
+        [Test]
+        public void AMergeAnimatorReplacingTheFx_UnderEditorOnly_DoesntBlock()
+        {
+            var child = new GameObject("Outfit") { tag = "EditorOnly" };
+            child.transform.SetParent(avatar.transform, false);
+            AddMergeAnimator(child, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
+
+            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
+        }
+
+        [Test]
+        public void OnQuest_AMergeAnimatorReplacingTheFx_DoesntBlock()
+        {
+            AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
+
+            Assert.That(IndicatorPlanner.Plan(setup, true).blockers, Is.Empty);
+        }
+
+        [Test]
+        public void ADeviceUnderEditorOnly_GetsNoIndicator()
+        {
+            device.deviceRoot.tag = "EditorOnly";
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.blockers, Is.Empty);
+            Assert.That(plan.bools, Is.Empty);
+        }
+
+        [Test]
+        public void ADeviceWhoseRootIsGone_GetsNoIndicator()
+        {
+            Object.DestroyImmediate(device.deviceRoot.gameObject);
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.blockers, Is.Empty);
+            Assert.That(plan.bools, Is.Empty);
+        }
+
+        [Test]
+        public void BoolsOnly_OnPc_DeclaresTheBoolsWithoutThePcIndicator()
+        {
+            Object.DestroyImmediate(device.pcIndicatorObject);
+
+            var plan = IndicatorPlanner.PlanBoolsOnly(setup, false);
+
+            Assert.That(plan.blockers, Is.Empty);
+            Assert.That(plan.layers, Is.Empty);
+            Assert.That(plan.bools, Is.EqualTo(Bools));
+        }
+
+        [Test]
+        public void OnQuest_DeclaresTheBoolsWithoutThePcIndicator()
+        {
+            Object.DestroyImmediate(device.pcIndicatorObject);
+
+            var plan = IndicatorPlanner.Plan(setup, true);
+
+            Assert.That(plan.blockers, Is.Empty);
+            Assert.That(plan.bools, Is.EqualTo(Bools));
+        }
+
+        [Test]
         public void PastTheBitLimit_Blocks()
         {
             var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
@@ -162,6 +255,31 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(plan.bitsBefore, Is.EqualTo(255));
             Assert.That(plan.bitsAfter, Is.EqualTo(257));
             Assert.That(plan.blockers, Has.Some.Contains("257 of 256"));
+        }
+
+        [Test]
+        public void OtherToolsParameters_CountTowardTheBitLimit()
+        {
+            // VRChat's 24 default bits and 231 another tool adds leave room for one of the two Bools.
+            IndicatorPlanner.OtherToolsParameters = _ => new[] { ("Theirs", 231) };
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.bitsBefore, Is.EqualTo(255));
+            Assert.That(plan.bitsAfter, Is.EqualTo(257));
+            Assert.That(plan.blockers, Has.Some.Contains("257 of 256 bits, 231 of them from other tools"));
+        }
+
+        [Test]
+        public void OtherToolsParameters_DeclaredAlready_CountOnce()
+        {
+            // VRCEmote is one of VRChat's defaults, and the Bool is ours.
+            IndicatorPlanner.OtherToolsParameters = _ => new[] { ("VRCEmote", 8), (Bools[0], 1), ("Theirs", 2) };
+
+            var plan = IndicatorPlanner.Plan(setup, false);
+
+            Assert.That(plan.bitsBefore, Is.EqualTo(26));
+            Assert.That(plan.bitsAfter, Is.EqualTo(28));
         }
 
         [Test]
@@ -424,6 +542,21 @@ namespace bHaptics.VRChatAvatar.Tests
 
             Assert.That(plan.boolsToFix, Is.EqualTo(new[] { Bools[1] }));
             Assert.That(plan.bitsAfter, Is.EqualTo(plan.bitsBefore));
+        }
+
+        /// Add Modular Avatar's Merge Animator by name, as the planner finds it.
+        private static void AddMergeAnimator(GameObject target, string mode, VRCAvatarDescriptor.AnimLayerType layerType)
+        {
+            var type = System.Type.GetType("nadena.dev.modular_avatar.core.ModularAvatarMergeAnimator, nadena.dev.modular-avatar.core");
+            if (type == null)
+            {
+                Assert.Ignore("Modular Avatar isn't installed.");
+            }
+
+            var merge = target.AddComponent(type);
+            var modeField = type.GetField("mergeAnimatorMode");
+            modeField.SetValue(merge, System.Enum.Parse(modeField.FieldType, mode));
+            type.GetField("layerType").SetValue(merge, layerType);
         }
 
         /// A synced, unsaved parameter, as Apply declares ours; the SDK's default would save it.

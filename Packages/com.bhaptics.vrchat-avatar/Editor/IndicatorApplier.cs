@@ -21,6 +21,8 @@ namespace bHaptics.VRChatAvatar
         /// assembly when AAC is installed.
         internal static Action<AnimatorController, IReadOnlyList<IndicatorLayer>, Transform, bool> LayerWriter;
 
+        internal const string AacMissing = "Indicators need Animator As Code. Add the bHaptics listing to VCC and install Animator As Code V1 - VRChat from it.";
+
         /// Plan for the build target's platform and apply. Returns the plan; when it has blockers nothing changed.
         public static IndicatorPlan Apply(HapticsSetup setup)
         {
@@ -32,7 +34,7 @@ namespace bHaptics.VRChatAvatar
         {
             if (plan.layers.Count > 0 && LayerWriter == null)
             {
-                plan.blockers.Add("Indicators need Animator As Code. Add the bHaptics listing to VCC and install Animator As Code V1 - VRChat from it.");
+                plan.blockers.Add(AacMissing);
             }
 
             if (plan.blockers.Count > 0)
@@ -90,8 +92,8 @@ namespace bHaptics.VRChatAvatar
             var legacyClips = new HashSet<Motion>(fx.layers.Where(l => l.name.StartsWith(IndicatorPlanner.LegacyLayerPrefix)).SelectMany(l => GetMotions(l.stateMachine)));
             // RemoveLayer destroys through Undo, so one Ctrl+Z would half-revert the copy; drop the layers from the
             // list and their parts directly.
-            var dropped = fx.layers.Where(IsOurs).ToList();
-            fx.layers = fx.layers.Where(l => !IsOurs(l)).ToArray();
+            var dropped = fx.layers.Where(l => IsOurs(l.name)).ToList();
+            fx.layers = fx.layers.Where(l => !IsOurs(l.name)).ToArray();
             // A motion a kept layer still plays, such as a shared blend tree, stays.
             var kept = new HashSet<Motion>(fx.layers.SelectMany(l => GetMotions(l.stateMachine)));
             foreach (var part in dropped.SelectMany(l => GetParts(l.stateMachine))
@@ -187,14 +189,14 @@ namespace bHaptics.VRChatAvatar
         /// states use, so our layers match; off when it has none.
         private static bool GetWriteDefaults(AnimatorController fx)
         {
-            var states = fx.layers.Where(l => !IsOurs(l) && l.stateMachine != null).SelectMany(l => l.stateMachine.states).Select(s => s.state).Where(s => s != null).ToList();
+            var states = fx.layers.Where(l => !IsOurs(l.name) && l.stateMachine != null).SelectMany(l => l.stateMachine.states).Select(s => s.state).Where(s => s != null).ToList();
             return states.Count(s => s.writeDefaultValues) > states.Count / 2f;
         }
 
-        /// Returns true for our layers and the legacy package's, which Apply replaces.
-        private static bool IsOurs(AnimatorControllerLayer layer)
+        /// Returns true for the names of our layers and the legacy package's, which Apply replaces.
+        internal static bool IsOurs(string layerName)
         {
-            return layer.name.StartsWith(IndicatorPlanner.Prefix) || layer.name.StartsWith(IndicatorPlanner.LegacyLayerPrefix);
+            return layerName.StartsWith(IndicatorPlanner.Prefix) || layerName.StartsWith(IndicatorPlanner.LegacyLayerPrefix);
         }
 
         /// Remove the clips embedded in fx that are ours, or among legacyClips, and that nothing in fx plays any more.
@@ -257,12 +259,20 @@ namespace bHaptics.VRChatAvatar
             return tree.children.SelectMany(c => Expand(c.motion)).Prepend(motion);
         }
 
-        /// Copy the slot's parameters, or VRChat's defaults. Ours are fixed in place and new Bools go at the end, so
-        /// every other parameter keeps its position.
+        /// Copy the slot's parameters, or VRChat's defaults, and write our Bools into the copy.
         private static VRCExpressionParameters WriteParameters(IndicatorPlan plan, string avatarName, DateTime time)
         {
             var source = IndicatorPlanner.GetSourceParameters(plan);
             var parameters = GeneratedAssets.Copy(source, plan.parameters != null ? source.name : $"{avatarName}_Parameters", time);
+            WriteBools(plan, parameters);
+            EditorUtility.SetDirty(parameters);
+            return parameters;
+        }
+
+        /// Fix, remove and add our Bools in parameters, a copy of the plan's source. Ours are fixed in place and new
+        /// Bools go at the end, so every other parameter keeps its position.
+        internal static void WriteBools(IndicatorPlan plan, VRCExpressionParameters parameters)
+        {
             foreach (var parameter in parameters.parameters.Where(p => plan.boolsToFix.Contains(p.name)))
             {
                 parameter.valueType = VRCExpressionParameters.ValueType.Bool;
@@ -281,8 +291,6 @@ namespace bHaptics.VRChatAvatar
                     saved = false, // the SDK's default is true
                 }))
                 .ToArray();
-            EditorUtility.SetDirty(parameters);
-            return parameters;
         }
 
         /// Copy VRChat's default menu, pointed at parameters.

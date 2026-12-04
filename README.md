@@ -23,8 +23,9 @@ coding agents alike.
 1. Open the project with Unity 2022.3.22f1 through VCC or ALCOM.
 2. Add hai-vr's listing (`https://hai-vr.github.io/vpm-listing/index.json`) so Animator As Code
    resolves.
-3. Run the tests from **Window > General > Test Runner**, EditMode, assembly
-   `com.bhaptics.vrchat-avatar.Tests`.
+3. Run the tests from **Window > General > Test Runner**, EditMode, assemblies
+   `com.bhaptics.vrchat-avatar.Tests` and, with NDMF installed,
+   `com.bhaptics.vrchat-avatar.Tests.Ndmf`.
 
 Work on a branch and merge by pull request with a merge commit; split commits by intent.
 
