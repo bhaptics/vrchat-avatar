@@ -38,7 +38,7 @@ but the OSC contract below. It is in early development.
   assembly, `com.bhaptics.vrchat-avatar.Editor.Ndmf`, and its tests in
   `com.bhaptics.vrchat-avatar.Tests.Ndmf`; both compile only with NDMF `>=1.15.0 <2.0.0-a`
   installed (`versionDefines`; Unity orders prereleases as semver, so `-a` keeps 2.0 betas out).
-  On load the plugin sets `Platforms.BuildSelectsSets` to whether NDMF runs: Apply on Build at
+  On load the plugin sets `Platforms.NdmfBuilds` to whether NDMF runs: Apply on Build at
   upload, Apply on Play in Play Mode.
 - VRCFury is optional, and `package.json` doesn't list it. Its build callback lives in its own
   editor assembly, `com.bhaptics.vrchat-avatar.Editor.VRCFury`, and its tests in
@@ -75,8 +75,8 @@ but the OSC contract below. It is in early development.
   told apart (`NewClip()` puts a GUID there). A copied FX still holds the previous Apply's
   embedded clips, so Apply removes ours before adding new ones.
 - The package ships `ParameterExclusions.txt` for DexProtect, a third-party avatar encryption
-  tool: every contract address, both `bOSC/v2/…` and `bOSC/v2m/…`, whatever the avatar carries.
-  No code reads it.
+  tool: every contract address, both `bOSC/v2/…` and `bOSC/v2m/…`, whatever the avatar carries;
+  v2m stays for avatars already uploaded with it. No code reads it.
 - Code, comments, docs and commit messages are in English. Comments are one or two lines: the
   constraint or the gotcha.
 
@@ -89,7 +89,13 @@ Package version and contract version are separate. Package v3 keeps the **v2 con
 `v2`/`v2m` in the addresses below is the contract version. Do not change the contract from this
 repository; any change gets its own contract version (v2.1 and so on), agreed with the Player side.
 
-1. **Addresses:** `bOSC/v2/<Device>/<n>/self|others` on PC, `bOSC/v2m/...` on Quest. Device
+The contract holds two schemas, v2 and v2m. v2m is the smaller one made for Quest, whose Player
+once read nothing else. Both Players read v2 now, so this package writes v2 on every platform and
+creates no v2m receivers. v2m stays in the contract: the Players keep playing avatars already
+uploaded with it, and the package blocks an upload that would carry it, so such an avatar is set
+up again before it uploads.
+
+1. **Addresses:** `bOSC/v2/<Device>/<n>/self|others`; `bOSC/v2m/...` in the v2m schema. Device
    segments: `Head`, `VestFront`, `VestBack`, `ForearmL/R`, `HandL/R`, `GloveL/R`, `FootL/R`.
    Receiver parameters reach the Player without any animator declaration.
 2. **One schema per avatar, enforced:** never put v2 and v2m on the same avatar; the Players
@@ -98,14 +104,15 @@ repository; any change gets its own contract version (v2.1 and so on), agreed wi
    and never give a parameter the `bOSC_v1_` or `bHapticsOSC_` prefix (older schemas).
 3. **Values:** Float 0..1; the Player vibrates that hard. Receivers must be **Proximity**.
 4. **self/others:** separate so the Player can give different effects for your own touch and
-   another's. Exception: the Quest vest has 10 receivers that accept both and write only `/others`.
+   another's. Exception in v2m: the Quest vest has 10 receivers that accept both and write only
+   `/others`.
 5. **Node → body region** as in the v2.3.0 prefabs. Their positions are defaults: users may move
    receivers, so the contract fixes what each node means, not where it sits. Head is **4 nodes**
    (0–3); the PC Player interpolates for discontinued six-motor headsets.
-6. **Quest:** v2m only; representative nodes (vest front 0,3,8,10,11,18 and back 2,9,16,19;
-   head 0; arm 0); arms and hands share `HandL/HandR`; no feet; at most 16 contacts that are not
-   Local Only on the whole avatar, or VRChat strips every contact. Quest gloves use Local Only
-   receivers.
+6. **Quest:** at most 16 contacts that are not Local Only on the whole avatar, or VRChat strips
+   every contact. **v2m** (existing avatars only): representative nodes (vest front
+   0,3,8,10,11,18 and back 2,9,16,19; head 0; arm 0); arms and hands share `HandL/HandR`; no
+   feet; Quest gloves use Local Only receivers.
 7. Animator parameters are internal (v2 declared them Bool only to drive the indicator).
 
 The reference is `Contract/v2.3.0-contract.json` (+ `.md` summary): 220 receivers extracted from the package v2.3.0 prefabs, mesh-less variants
@@ -119,7 +126,7 @@ indicator layers into a controller they are given → a destructive apply. A scr
 first and the inspector (UI Toolkit) sits on top. This package stays free of Modular Avatar
 dependencies and works without NDMF.
 
-Scene changes (adding, removing or resetting a device, switching receiver sets) take effect at
+Scene changes (adding, removing or resetting a device, choosing its mesh) take effect at
 once and are recorded for Undo. Apply is only for the FX and Expression Parameters changes that
 indicators need; with NDMF's Apply on Build on, or on an avatar VRCFury builds, the build makes
 them instead (see Indicators and VRCFury builds), and the inspector offers no Apply.
@@ -146,17 +153,16 @@ Rules any design has to keep:
 - **Where data lives.** What is edited live (device roots etc.) is referenced from the setup
   component; fixed package files of one kind in large numbers (meshes etc.) are catalogued in
   ScriptableObjects.
-- **Prevent broken avatars.** The package is responsible for keeping v2 and v2m off the same
-  avatar and the contact count within limits (contract items 2 and 6), and blocks the upload
-  when either check fails. It also blocks receivers whose address another tool renamed in the
-  build (Modular Avatar appends `$<hash>`, VRCFury prefixes `VF_<n>_`), since the Players read
-  only the contract addresses. Checks count only receivers that are active and not EditorOnly, plus
-  the `bOSC/` parameters the FX declares, which the Players read over OSC too. The Quest contact
-  count also counts inactive contacts, as VRChat does.
+- **Prevent broken avatars.** The package is responsible for keeping v2m receivers out of
+  uploads, on every platform, and the Quest contact count within its limit (contract items 2 and
+  6), and blocks the upload when either check fails. It also blocks receivers whose address
+  another tool renamed in the build (Modular Avatar appends `$<hash>`, VRCFury prefixes
+  `VF_<n>_`), since the Players read only the contract addresses. Checks count only receivers that are active and not EditorOnly. The
+  Quest contact count also counts inactive contacts, as VRChat does.
   Avatar Optimizer's Trace and Optimize deletes receivers whose parameters nothing declares, and
   its built-in bHaptics entry lacks v2m, so the package ships an AAO Asset Description (an asset,
-  not a code dependency) marking `bOSC/.*` as read by external tools. Only these checks and the
-  platform check below block the upload; every other problem is a warning.
+  not a code dependency) marking `bOSC/.*` as read by external tools. Only these checks block
+  the upload; every other problem is a warning.
 - **Receivers are Local Only.** Every receiver we create is Local Only: only the wearer's client
   sends OSC to the Player, Local Only contacts count toward neither the performance rank nor
   Quest's 16, and others see indicators through synced parameters instead.
@@ -169,7 +175,7 @@ Rules any design has to keep:
   creation, is the definition's offset in the device's axes and metres (scaled with the device)
   from the bone, from the avatar's View Position for Head (root position and rotation, not scale),
   for a Vest from the bone raised to the shoulder joints, or for a Forearm from the middle of the
-  forearm, halfway from the elbow to the wrist. Both platforms' receivers and mesh
+  forearm, halfway from the elbow to the wrist. The receivers and mesh
   share that frame; the mesh sits at its origin, so a reset mesh reads 0 0 0, and the receiver
   nodes carry their own positions. Each device kind's rules (bone, axes,
   origin, scale, fallbacks) are code in one place; definitions hold the numbers and nodes.
@@ -179,34 +185,28 @@ Rules any design has to keep:
   hand, with a warning, when fingers are not mapped). A non-Humanoid rig
   gets its devices at the avatar root, with a warning. A PhysBone that moves a device is never
   edited; reporting it isn't built.
-- **Platforms.** The build target decides the schema. Each device keeps both receiver sets, PC
-  (v2) and Quest (v2m), under its Offset. The other platform's set stays inactive and tagged
-  EditorOnly, so user edits survive a switch and the upload carries one schema. Every material in
-  either set, indicators included, uses a `VRChat/Mobile` shader: the SDK panel's Quest shader
-  check reads inactive and EditorOnly renderers too, though the build itself passes. Hand and Foot
-  have no Quest nodes, so their Quest set is empty; both are discontinued and left out of the
-  catalog, so Add Device doesn't offer them, but their definitions stay. When the build target
-  and the active sets disagree, the inspector shows an error that blocks the build, with a
-  button that switches the sets at once. With NDMF's Apply on Build on, an NDMF pass in
-  FirstChance switches them in the avatar being built, before NDMF removes EditorOnly objects;
-  the inspector then shows a note instead, and lists upload problems as they'll be after the
-  pass. Indicator layers for the new schema then go through Apply, or under NDMF through the
-  build.
-- **Node layout.** PC nodes follow the current products, which drive two contract nodes with one
+- **Platforms.** Every platform uploads the same thing: one receiver set per device, v2, with
+  its indicators. The build target decides only the Quest contact limit. Every material uses a
+  `VRChat/Mobile` shader, since it uploads to Quest too. A device's mesh is the user's choice
+  (Mesh Type: High Poly or Low Poly, where the definition has both), never the platform's; a new
+  device starts on High Poly. Hand and Foot are discontinued and left out of the catalog, so Add
+  Device doesn't offer them, but their definitions stay. Devices set up by an earlier preview may
+  still carry a Quest (v2m) set: the inspector warns, Remove Quest Receivers deletes it, and no
+  build fixes it on its own.
+- **Node layout.** Nodes follow the current products, which drive two contract nodes with one
   motor: the vest's rows 3 and 4 (12+16, 13+17, 14+18, 15+19, front and back) and the forearm's
   0+3, 1+4, 2+5. Each pair is one node holding both nodes' receivers, so older hardware still gets
   every address. A vest pair sits where row 4 was, and rows 1 and 2 are spaced evenly between
-  row 0 and it; a forearm pair is a capsule covering both old spheres. Quest's representative
-  nodes are unchanged.
+  row 0 and it; a forearm pair is a capsule covering both old spheres.
 - **Indicators.** Optional per device (on when a device is added) and always shown to others. The
   wearer's FX turns the receivers' values into a synced Bool `bHaptics/<Device>/<n>` per
   indicator, and every client's FX shows the indicator from that Bool. VRChat matches synced
   parameters across PC and Quest by position and type, not by name, so the Bools keep the same
   positions on both builds. One layer
   with a small FSM per indicator (no Direct Blend Tree); the look is a bone-scale skinned mesh.
-  Indicators show on PC only: the Quest build writes no layers but declares the Bools. Head, Vest
-  and Forearm have indicator models, with one indicator per PC node (head 4, vest 32, each
-  forearm 3, so 42 bits at most); gloves, hands and feet have none. A merged node's indicator
+  Indicators show on every platform. Head, Vest and Forearm have indicator models, with one
+  indicator per node (head 4, vest 32, each forearm 3, so 42 bits at most); gloves, hands and
+  feet have none. A merged node's indicator
   ORs all its receivers.
   When the avatar's synced parameters would pass 256
   bits, Apply refuses and asks the user to turn indicators off.
@@ -228,7 +228,7 @@ Rules any design has to keep:
 - **VRCFury builds.** When NDMF doesn't run and VRCFury builds the avatar (a VRCFury component
   that isn't EditorOnly, the setup on the descriptor's object, and nothing of ours in the FX or
   Expression Parameters slots), an `IVRCSDKPreprocessAvatarCallback` at -20000, before NDMF
-  (-11000) and VRCFury (-10000), does the build's work: it switches the sets and adds a VRCFury
+  (-11000) and VRCFury (-10000), does the build's work: it adds a VRCFury
   Full Controller holding our layers and Bools as assets in memory, with `bOSC/*` and `bHaptics/*`
   as global parameters so VRCFury doesn't rename them. VRCFury merges it and nothing is saved in
   the project. Where Apply would refuse, it leaves the indicators out as the NDMF build does. An

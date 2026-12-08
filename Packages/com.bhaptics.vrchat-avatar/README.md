@@ -11,8 +11,8 @@ Full guide: [How to play VRChat with bHaptics](https://bhaptics.notion.site/How-
 - Animator As Code V1 - VRChat, for indicators. VCC installs it with bHaptics Avatar.
 - The bHaptics Player, running while you play
 - Optional: NDMF 1.15 or later, which Modular Avatar installs, or VRCFury. With NDMF's **Apply on
-  Build** on, as it is by default, or on an avatar that uses VRCFury, uploads switch the receivers
-  and add the indicators for you.
+  Build** on, as it is by default, or on an avatar that uses VRCFury, uploads add the indicators
+  for you.
 
 ## Install
 
@@ -24,7 +24,8 @@ Add the bHaptics listing to VCC or ALCOM (`https://vpm.bhaptics.com/index.json`)
 1. Add **bHaptics Setup** to your avatar root, the object with the VRC Avatar Descriptor.
 2. Click **Add Device** and pick your devices.
 3. Open each device's row and adjust its **Offset** so the device sits where you wear it. **Show
-   Mesh** shows the device model to help.
+   Mesh** shows the device model to help; for the vest, **Mesh Type** picks its High Poly or
+   Low Poly model.
 4. Click **Apply Indicators** so the spots you're touched on light up, for you and for others.
    With NDMF or VRCFury, skip this: the upload adds them.
 5. Upload as usual.
@@ -33,16 +34,21 @@ Every change can be undone with Ctrl+Z.
 
 ## PC and Quest
 
-Each device carries receivers for both platforms, and the build target decides which set uploads.
-After you switch the build target, click **Switch Receivers Now**; uploads are blocked until you do.
-With NDMF or VRCFury, the upload switches them for you.
-On Quest, VRChat allows at most 16 contacts that aren't Local Only.
+Every platform uses the same receivers and indicators, so one setup serves your PC and Quest
+uploads. Update the bHaptics Player on your Quest to the latest version; older ones don't read
+these avatars.
 
-Indicators don't show on Quest yet; we're looking into showing them there. The Quest build still
-carries their synced parameters: VRChat matches synced parameters between the PC and Quest builds
-by position, so leaving them out would shift the ones after them and put your other parameters
-out of step. To free those bits on both builds, turn **Show Indicator** off for the device.
-Whenever you turn an indicator on or off, upload both builds again so they stay in step.
+On Quest, VRChat allows at most 16 contacts that aren't Local Only. bHaptics' receivers are Local
+Only and don't count, and bHaptics blocks the upload when the avatar's other contacts pass 16.
+
+VRChat matches synced parameters between the PC and Quest builds by position. Whenever you turn
+an indicator on or off, upload both builds again so they stay in step.
+
+### Avatars set up with an earlier 3.0 preview
+
+Earlier previews gave each device a second, smaller set of receivers for Quest. They aren't used
+any more, and an avatar that would upload them is blocked. Click **Remove Quest Receivers** in
+bHaptics Setup: it deletes them and keeps the others, with your edits.
 
 ## With Modular Avatar or VRCFury
 
@@ -57,14 +63,13 @@ renamed.
 
 An avatar uses VRCFury when it has at least one VRCFury component somewhere under its root, such
 as a prefab you added that carries one. Having VRCFury installed in the project isn't enough: an
-avatar with no VRCFury component is one VRCFury doesn't build, so it uses **Apply Indicators**
-and **Switch Receivers Now**. The inspector names the tool that does the work in the upload.
+avatar with no VRCFury component is one VRCFury doesn't build, so it uses **Apply Indicators**.
+The inspector names the tool that does the work in the upload.
 
 On an avatar that uses VRCFury, uploads hand the indicators to VRCFury, which merges them as it
 builds the avatar; with NDMF's Apply on Build on, NDMF adds them instead. An avatar you
-already clicked **Apply Indicators** on keeps its applied indicators, and you switch its receivers
-yourself. To move it over, put its original FX controller and Expression Parameters back in the
-VRC Avatar Descriptor.
+already clicked **Apply Indicators** on keeps its applied indicators. To move it over, put its
+original FX controller and Expression Parameters back in the VRC Avatar Descriptor.
 
 Avatar Optimizer's Trace and Optimize keeps the receivers: the package ships the description it
 needs.
@@ -77,6 +82,9 @@ receivers **Select Receivers** picks and the `Assets/bHapticsOSC` folder, then c
 Indicators** to take the legacy layers out of the FX; with NDMF, uploads leave them out. If the
 legacy guide had you import Animator As Code into `Assets`, delete that folder too unless another
 tool uses it.
+
+A Quest avatar from the legacy package is blocked from uploading until its receivers are deleted
+and the devices are added again in bHaptics Setup.
 
 ## What Apply Indicators changes
 
@@ -98,10 +106,10 @@ It lists what it will delete before it does anything.
 
 ## Known limitations
 
-- Indicators show on PC only, and gloves have none.
-- Device models and indicators use VRChat's Standard Lite shader on PC too, since the SDK's Quest
-  shader check also reads the hidden PC set. They take no shadows and only the main directional
-  light lights them per pixel, so they look a little plainer than with Unity's Standard shader.
+- Gloves have no indicators.
+- Device models and indicators use VRChat's Standard Lite shader on PC too, since the same
+  materials upload to Quest. They take no shadows and only the main directional light lights them
+  per pixel, so they look a little plainer than with Unity's Standard shader.
 - An Animator Override Controller in the FX slot isn't supported: Apply asks for an Animator
   Controller there.
 - A Modular Avatar Merge Animator that replaces the FX (Replace mode) would drop the indicators'
