@@ -43,18 +43,18 @@ namespace bHaptics.VRChatAvatar
             return GetProblems(avatarRoot, isMobile, receiver => IsUploaded(receiver, avatarRoot), contact => IsEditorOnly(contact, avatarRoot));
         }
 
-        /// Get what would block uploading setup's avatar once the build has made every device upload the platform's
-        /// set, as the NDMF pass does: the inspector's view when that pass runs.
+        /// Get what would block uploading setup's avatar once the build has made every device upload its PC set,
+        /// as the NDMF pass does: the inspector's view when that pass runs.
         internal static List<Problem> GetProblemsAfterSelecting(HapticsSetup setup, bool isMobile)
         {
             var avatarRoot = setup.transform;
             var selected = new Dictionary<GameObject, bool>();
             foreach (var device in setup.devices.Where(setup.IsOnThisAvatar))
             {
-                AddSelected(selected, device.pc, !isMobile);
-                AddSelected(selected, device.quest, isMobile);
-                device.pcParts.ForEach(part => AddSelected(selected, part, !isMobile));
-                device.questParts.ForEach(part => AddSelected(selected, part, isMobile));
+                AddSelected(selected, device.pc, true);
+                AddSelected(selected, device.quest, false);
+                device.pcParts.ForEach(part => AddSelected(selected, part, true));
+                device.questParts.ForEach(part => AddSelected(selected, part, false));
             }
 
             return GetProblems(avatarRoot, isMobile, receiver => IsUploadedAfterSelecting(receiver, avatarRoot, selected),
@@ -86,30 +86,26 @@ namespace bHaptics.VRChatAvatar
             const string remedy = "Click Switch Receivers Now in bHaptics Setup, or delete the ones that aren't a device's.";
             if (pc.Count > 0 && quest.Count > 0)
             {
-                // Name the set that's wrong for the build target: that's the one to take out.
+                // Name the Quest ones: every platform uploads v2 now, so they're the ones to take out.
                 problems.Add(Create(ProblemKind.Mixed,
-                    $"PC (v2) and Quest (v2m) receivers would upload together, and the bHaptics Players misbehave on that: {Describe((isMobile ? pc : quest).Select(receiver => receiver.name))}. {remedy}"));
-            }
-            else if (isMobile && pc.Count > 0)
-            {
-                problems.Add(Create(ProblemKind.WrongSchema, $"PC (v2) receivers would upload in a Quest build: {Describe(pc.Select(receiver => receiver.name))}. {remedy}"));
+                    $"PC (v2) and Quest (v2m) receivers would upload together, and the bHaptics Players misbehave on that: {Describe(quest.Select(receiver => receiver.name))}. {remedy}"));
             }
             else if (!isMobile && quest.Count > 0)
             {
+                // A Quest build still passes them: avatars made with v2m keep working there.
                 problems.Add(Create(ProblemKind.WrongSchema, $"Quest (v2m) receivers would upload in a PC build: {Describe(quest.Select(receiver => receiver.name))}. {remedy}"));
             }
 
             // The Players read the FX's parameters over OSC too, so
-            // indicator layers for the other platform count as its schema.
+            // v2m parameters left in it count as that schema.
             var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
             var fx = descriptor != null ? IndicatorPlanner.FindPlayedFx(descriptor) : null;
-            var otherSchema = isMobile ? "bOSC/v2/" : "bOSC/v2m/";
-            var declared = fx != null ? fx.parameters.Select(p => p.name).Where(name => name.StartsWith(otherSchema)).ToList() : new List<string>();
+            var declared = fx != null && !isMobile ? fx.parameters.Select(p => p.name).Where(name => name.StartsWith("bOSC/v2m/")).ToList() : new List<string>();
             if (declared.Count > 0)
             {
                 problems.Add(Create(ProblemKind.FxSchema,
-                    $"The FX declares {(isMobile ? "PC (v2)" : "Quest (v2m)")} parameters, which this build would upload: {Describe(declared)}. "
-                    + $"Apply Indicators in bHaptics Setup to rebuild it for {(isMobile ? "Quest" : "PC")}, or delete them from the FX."));
+                    $"The FX declares Quest (v2m) parameters, which this PC build would upload: {Describe(declared)}. "
+                    + "Apply Indicators in bHaptics Setup to rebuild it, or delete them from the FX."));
             }
 
             if (isMobile)

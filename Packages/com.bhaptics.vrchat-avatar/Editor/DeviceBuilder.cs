@@ -45,7 +45,7 @@ namespace bHaptics.VRChatAvatar
             device.questParts.Clear();
             device.pc = CreateReceiverSet("PC", avatarRoot, device, device.definition.pc, device.pcParts);
             device.quest = CreateReceiverSet("Quest", avatarRoot, device, device.definition.quest, device.questParts);
-            Platforms.SelectUploadedSet(device, Platforms.IsBuildTargetMobile());
+            Platforms.SelectUploadedSet(device);
         }
 
         /// Meshes go inside their platform's set, so they follow its active state and EditorOnly tag.

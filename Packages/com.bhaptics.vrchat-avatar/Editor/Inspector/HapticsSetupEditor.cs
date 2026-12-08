@@ -97,7 +97,7 @@ namespace bHaptics.VRChatAvatar
             }
 
             // One plan for the build target serves the legacy warning and the Indicator Apply section.
-            var plan = IndicatorPlanner.Plan(setup, Platforms.IsBuildTargetMobile());
+            var plan = IndicatorPlanner.Plan(setup);
             buildTool = Platforms.GetBuildTool(setup, plan);
             ShowSetupMessages();
             ShowPlatform();
@@ -233,7 +233,6 @@ namespace bHaptics.VRChatAvatar
                 return;
             }
 
-            var isMobile = Platforms.IsBuildTargetMobile();
             var aacMissing = plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null;
             var inBuild = buildTool != null;
 
@@ -244,7 +243,6 @@ namespace bHaptics.VRChatAvatar
             Show("ndmf-indicators", inBuild);
             root.Q<MessageBox>("ndmf-indicators").text = $"{buildTool} adds the indicators in the upload, so you don't have to apply them.";
             Show("indicators-lit", !inBuild && plan.LeavesIndicatorsLit);
-            Show("quest-indicators", isMobile && plan.bools.Count > 0);
             Show("aac-missing", aacMissing);
             root.Q<ObjectField>("fx").SetValueWithoutNotify(plan.fx);
             root.Q<ObjectField>("parameters").SetValueWithoutNotify(plan.parameters);
@@ -371,26 +369,24 @@ namespace bHaptics.VRChatAvatar
             root.Q("body").SetEnabled(!isAsset);
         }
 
-        /// Show the build target's schema, and a message with a switch when a device uploads the other platform's set: an
-        /// error, or a note when NDMF selects the sets in the build.
+        /// Show the build target, and a message with a switch when a device uploads its Quest set: an error, or a note
+        /// when the build switches the sets.
         private void ShowPlatform()
         {
-            var isMobile = Platforms.IsBuildTargetMobile();
-            var target = GetBuildTargetName();
-            root.Q<InfoField>("build-target").text = isMobile ? $"{target} · Quest schema (v2m)" : $"{target} · PC schema (v2)";
+            root.Q<InfoField>("build-target").text = GetBuildTargetName();
 
-            Show("platform-mismatch", Platforms.HasMismatch(setup, isMobile));
+            Show("platform-mismatch", Platforms.HasMismatch(setup));
             var mismatch = root.Q<MessageBox>("platform-mismatch");
-            var setFor = isMobile ? "PC" : "Quest";
+            const string setFor = "Receivers are set up with the Quest (v2m) set, and every platform uses the PC (v2) set now.";
             if (buildTool != null)
             {
                 mismatch.messageType = HelpBoxMessageType.Info;
-                mismatch.text = $"Receivers are set up for {setFor}, but the build target is {target}. {buildTool} switches them in the upload, so you don't have to.";
+                mismatch.text = $"{setFor} {buildTool} switches them in the upload, so you don't have to.";
                 return;
             }
 
             mismatch.messageType = HelpBoxMessageType.Error;
-            mismatch.text = $"Receivers are set up for {setFor}, but the build target is {target}, so the upload would carry the wrong schema. Uploads are blocked until you switch them.";
+            mismatch.text = $"{setFor} Switch them before you upload.";
         }
 
         /// Show what blocks the upload, one line each, as the build callback would report it; a set mismatch is left to
@@ -410,7 +406,7 @@ namespace bHaptics.VRChatAvatar
             }
             else
             {
-                var mismatch = Platforms.HasMismatch(setup, isMobile);
+                var mismatch = Platforms.HasMismatch(setup);
                 problems = UploadChecks.GetProblems(setup.transform, isMobile)
                     .Where(problem => !(mismatch && problem.kind == UploadChecks.ProblemKind.WrongSchema))
                     .ToList();

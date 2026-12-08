@@ -35,11 +35,11 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void PcReceivers_BlockOnlyAQuestUpload()
+        public void PcReceivers_BlockNeitherUpload()
         {
             AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
 
-            Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.WrongSchema }));
+            Assert.That(GetKinds(true), Is.Empty);
             Assert.That(GetKinds(false), Is.Empty);
         }
 
@@ -127,14 +127,14 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void FxParametersOfTheOtherSchema_Block()
+        public void QuestFxParameters_BlockAPcUpload()
         {
-            AddReceiver("bOSC/v2m/Head/0/self", avatar.transform);
-            var fx = GiveFxDeclaring("bOSC/v2/Head/0/self");
+            AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
+            var fx = GiveFxDeclaring("bOSC/v2m/Head/0/self");
 
             try
             {
-                Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.FxSchema }));
+                Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.FxSchema }));
             }
             finally
             {
@@ -143,16 +143,16 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void FxParametersOfTheOtherSchema_BlockThroughAnOverrideController()
+        public void QuestFxParameters_BlockAPcUploadThroughAnOverrideController()
         {
-            AddReceiver("bOSC/v2m/Head/0/self", avatar.transform);
-            var fx = GiveFxDeclaring("bOSC/v2/Head/0/self");
+            AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
+            var fx = GiveFxDeclaring("bOSC/v2m/Head/0/self");
             var overrideController = new AnimatorOverrideController(fx);
             avatar.GetComponent<VRCAvatarDescriptor>().baseAnimationLayers[0].animatorController = overrideController;
 
             try
             {
-                Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.FxSchema }));
+                Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.FxSchema }));
             }
             finally
             {
@@ -162,7 +162,7 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void FxParametersOfTheBuildsSchema_DontBlock()
+        public void PcFxParameters_BlockNeitherUpload()
         {
             AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
             var fx = GiveFxDeclaring("bOSC/v2/Head/0/self");
@@ -170,6 +170,7 @@ namespace bHaptics.VRChatAvatar.Tests
             try
             {
                 Assert.That(GetKinds(false), Is.Empty);
+                Assert.That(GetKinds(true), Is.Empty);
             }
             finally
             {

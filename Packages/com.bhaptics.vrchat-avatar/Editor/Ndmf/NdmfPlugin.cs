@@ -57,13 +57,12 @@ namespace bHaptics.VRChatAvatar
 
         protected override void Configure()
         {
-            // Before Resolving removes EditorOnly objects, so the other platform's set goes with them.
+            // Before Resolving removes EditorOnly objects, so a Quest set goes with them.
             InPhase(BuildPhase.FirstChance).Run("Select receiver sets", context =>
             {
-                var isMobile = Platforms.IsBuildTargetMobile();
                 foreach (var setup in context.AvatarRootObject.GetComponentsInChildren<HapticsSetup>(true))
                 {
-                    Platforms.SelectUploadedSets(setup, isMobile);
+                    Platforms.SelectUploadedSets(setup);
                 }
             }).Then.Run("Plan indicators", IndicatorBuildPass.Plan);
 

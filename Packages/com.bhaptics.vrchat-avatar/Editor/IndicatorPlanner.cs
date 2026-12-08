@@ -29,24 +29,24 @@ namespace bHaptics.VRChatAvatar
         /// such as Modular Avatar, report for the avatar. They count toward the same 256 bits as ours.
         internal static System.Func<Transform, IEnumerable<(string name, int bits)>> OtherToolsParameters;
 
-        /// Plan Apply for setup on PC or Quest. Quest gets no layers but declares the same Bools, since VRChat matches
-        /// synced parameters across platforms by position.
-        public static IndicatorPlan Plan(HapticsSetup setup, bool isMobile)
+        /// Plan Apply for setup. Every platform gets the same layers and Bools; VRChat matches synced parameters
+        /// across platforms by position.
+        public static IndicatorPlan Plan(HapticsSetup setup)
         {
-            return Plan(setup, isMobile, false, false);
+            return Plan(setup, false, false);
         }
 
-        /// Plan the Bools without the layers, as every Quest build does. A build falls back to this when its layers
-        /// can't be written, so the Bools keep their positions on both platforms and ours still come out of the FX.
-        internal static IndicatorPlan PlanBoolsOnly(HapticsSetup setup, bool isMobile)
+        /// Plan the Bools without the layers. A build falls back to this when its layers can't be written, so the
+        /// Bools keep their positions on both platforms and ours still come out of the FX.
+        internal static IndicatorPlan PlanBoolsOnly(HapticsSetup setup)
         {
-            return Plan(setup, isMobile, false, true);
+            return Plan(setup, false, true);
         }
 
         /// Plan taking every bHaptics layer, FX parameter and Bool out, as Remove bHaptics from Avatar does.
         public static IndicatorPlan PlanRemoval(HapticsSetup setup)
         {
-            return Plan(setup, Platforms.IsBuildTargetMobile(), true, false);
+            return Plan(setup, true, false);
         }
 
         /// Returns the Modular Avatar Merge Animator that replaces the FX in the build, dropping our layers; null when
@@ -72,7 +72,7 @@ namespace bHaptics.VRChatAvatar
                 && !UploadChecks.IsEditorOnly(merge, avatarRoot));
         }
 
-        private static IndicatorPlan Plan(HapticsSetup setup, bool isMobile, bool removing, bool boolsOnly)
+        private static IndicatorPlan Plan(HapticsSetup setup, bool removing, bool boolsOnly)
         {
             var plan = new IndicatorPlan();
             var descriptor = setup.GetComponent<VRCAvatarDescriptor>();
@@ -102,7 +102,7 @@ namespace bHaptics.VRChatAvatar
                 }
 
                 // Without layers only the Bools are declared, and they come from the definition, not the PC indicator.
-                if (isMobile || boolsOnly)
+                if (boolsOnly)
                 {
                     bools.AddRange(device.definition.pc.Select(Indicators.GetParameterName));
                     continue;
@@ -127,7 +127,7 @@ namespace bHaptics.VRChatAvatar
 
             if (!plan.fxUneditable)
             {
-                PlanFx(plan, isMobile);
+                PlanFx(plan);
             }
 
             PlanBools(plan, bools, setup.transform);
@@ -250,7 +250,7 @@ namespace bHaptics.VRChatAvatar
             return parameter != null ? parameter.type : AnimatorControllerParameterType.Bool;
         }
 
-        private static void PlanFx(IndicatorPlan plan, bool isMobile)
+        private static void PlanFx(IndicatorPlan plan)
         {
             var existing = plan.fx != null ? plan.fx.layers.Where(l => l.name.StartsWith(Prefix)).ToList() : new List<AnimatorControllerLayer>();
             var isLocalType = GetIsLocalType(plan.fx);
@@ -288,14 +288,14 @@ namespace bHaptics.VRChatAvatar
                 needed[layer.name] = AnimatorControllerParameterType.Bool;
             }
 
-            // A user's layer may read this build's receivers or our Bools; dropping those would break it.
-            var buildSchema = isMobile ? "bOSC/v2m/" : "bOSC/v2/";
+            // A user's layer may read the receivers or our Bools; dropping those would break it.
+            const string schema = "bOSC/v2/";
             var readByOthers = GetParametersUsedBy(plan.fx.layers.Where(l => !l.name.StartsWith(Prefix) && !l.name.StartsWith(LegacyLayerPrefix)));
             foreach (var parameter in plan.fx.parameters.Where(p => OwnedPrefixes.Any(p.name.StartsWith)))
             {
                 if (!needed.TryGetValue(parameter.name, out var type))
                 {
-                    if (readByOthers.Contains(parameter.name) && (parameter.name.StartsWith(buildSchema) || parameter.name.StartsWith(Prefix)))
+                    if (readByOthers.Contains(parameter.name) && (parameter.name.StartsWith(schema) || parameter.name.StartsWith(Prefix)))
                     {
                         continue;
                     }

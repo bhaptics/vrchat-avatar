@@ -83,16 +83,15 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void OnPreprocessAvatar_SelectsTheBuildTargetSet()
+        public void OnPreprocessAvatar_SelectsThePcSet()
         {
-            var isMobile = IsBuildTargetMobile();
             var device = AddDevice();
-            Platforms.SelectUploadedSet(device, !isMobile);
+            SelectQuestSet(device);
             AddVRCFuryComponent();
 
             Assert.That(new VRCFuryBuildCallback().OnPreprocessAvatar(avatar), Is.True);
 
-            Assert.That(Platforms.MatchesPlatform(device, isMobile), Is.True);
+            Assert.That(Platforms.UploadsPcSet(device), Is.True);
         }
 
         [Test]
@@ -112,12 +111,6 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(parameters.parameters[0].saved, Is.False);
 
             var controllers = added.FindProperty("content.controllers");
-            if (IsBuildTargetMobile())
-            {
-                Assert.That(controllers.arraySize, Is.EqualTo(0), "A Quest build declares the Bools without layers.");
-                return;
-            }
-
             Assert.That(controllers.arraySize, Is.EqualTo(1));
             var written = (AnimatorController)controllers.GetArrayElementAtIndex(0).FindPropertyRelative("controller.objRef").objectReferenceValue;
             Assert.That(written.layers.Select(l => l.name), Is.EqualTo(new[] { Bool }));
@@ -127,13 +120,12 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void OnPreprocessAvatar_WithoutAVRCFuryComponent_ChangesNothing()
         {
-            var isMobile = IsBuildTargetMobile();
             var device = AddDevice();
-            Platforms.SelectUploadedSet(device, !isMobile);
+            SelectQuestSet(device);
 
             new VRCFuryBuildCallback().OnPreprocessAvatar(avatar);
 
-            Assert.That(Platforms.MatchesPlatform(device, !isMobile), Is.True);
+            Assert.That(Platforms.UploadsPcSet(device), Is.False);
             Assert.That(FindFullController(), Is.Null);
         }
 
@@ -154,15 +146,23 @@ namespace bHaptics.VRChatAvatar.Tests
 
         private string GetBuildTool()
         {
-            return Platforms.GetBuildTool(setup, IndicatorPlanner.Plan(setup, IsBuildTargetMobile()));
+            return Platforms.GetBuildTool(setup, IndicatorPlanner.Plan(setup));
         }
 
         private HapticDevice AddDevice()
         {
             var device = DeviceBuilder.CreateDevice(avatar.transform, definition);
             setup.devices.Add(device);
-            Platforms.SelectUploadedSet(device, IsBuildTargetMobile());
             return device;
+        }
+
+        /// Make device upload its Quest set, as one set up for Quest by an earlier version does.
+        private static void SelectQuestSet(HapticDevice device)
+        {
+            Platforms.SetUploaded(device.pc, false);
+            Platforms.SetUploaded(device.quest, true);
+            device.pcParts.ForEach(part => Platforms.SetUploaded(part, false));
+            device.questParts.ForEach(part => Platforms.SetUploaded(part, true));
         }
 
         /// Add a VRCFury Toggle on a child through VRCFury's public API, as an outfit would carry. Returns the child.
@@ -197,12 +197,6 @@ namespace bHaptics.VRChatAvatar.Tests
             return Enumerable.Range(0, list.arraySize).Select(i => list.GetArrayElementAtIndex(i).stringValue).ToArray();
         }
 
-        /// Read the build target here rather than through Platforms, so the tests don't check Platforms with itself.
-        private static bool IsBuildTargetMobile()
-        {
-            var target = EditorUserBuildSettings.activeBuildTarget;
-            return target == BuildTarget.Android || target == BuildTarget.iOS;
-        }
 
         private static DeviceDefinition CreateDefinition()
         {

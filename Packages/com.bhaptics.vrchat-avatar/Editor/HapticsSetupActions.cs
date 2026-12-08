@@ -114,7 +114,7 @@ namespace bHaptics.VRChatAvatar
             return true;
         }
 
-        /// Make every device upload the build target's receiver set, as a newly added one would.
+        /// Make every device upload its PC receiver set, as a newly added one does.
         /// Returns how many devices changed.
         public static int SwitchReceiverSets(HapticsSetup setup)
         {
@@ -123,13 +123,12 @@ namespace bHaptics.VRChatAvatar
                 return 0;
             }
 
-            var isMobile = Platforms.IsBuildTargetMobile();
             var undoName = "Switch bHaptics Receivers";
             var switched = 0;
             foreach (var device in setup.devices)
             {
                 // Another avatar's objects stay.
-                if (Platforms.MatchesPlatform(device, isMobile) || !setup.IsOnThisAvatar(device))
+                if (Platforms.UploadsPcSet(device) || !setup.IsOnThisAvatar(device))
                 {
                     continue;
                 }
@@ -137,7 +136,7 @@ namespace bHaptics.VRChatAvatar
                 // One RecordObjects call for all targets: see the class comment.
                 var sets = GetExistingSets(device);
                 Undo.RecordObjects(sets, undoName);
-                Platforms.SelectUploadedSet(device, isMobile);
+                Platforms.SelectUploadedSet(device);
                 foreach (var set in sets)
                 {
                     PrefabUtility.RecordPrefabInstancePropertyModifications(set);
@@ -146,7 +145,7 @@ namespace bHaptics.VRChatAvatar
                 switched++;
             }
 
-            Debug.Log($"[bHaptics] Switched {switched} devices to the {(isMobile ? "Quest" : "PC")} receivers.", setup);
+            Debug.Log($"[bHaptics] Switched {switched} devices to the PC receivers.", setup);
             return switched;
         }
 

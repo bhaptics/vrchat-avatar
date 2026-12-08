@@ -23,10 +23,10 @@ namespace bHaptics.VRChatAvatar
 
         internal const string AacMissing = "Indicators need Animator As Code. Add the bHaptics listing to VCC and install Animator As Code V1 - VRChat from it.";
 
-        /// Plan for the build target's platform and apply. Returns the plan; when it has blockers nothing changed.
+        /// Plan and apply. Returns the plan; when it has blockers nothing changed.
         public static IndicatorPlan Apply(HapticsSetup setup)
         {
-            return Apply(setup, IndicatorPlanner.Plan(setup, Platforms.IsBuildTargetMobile()));
+            return Apply(setup, IndicatorPlanner.Plan(setup));
         }
 
         /// Apply plan to setup's avatar. Undo puts the slots back; the copies stay on disk.

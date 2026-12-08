@@ -59,7 +59,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void WithoutFx_CreatesTheFxAndExpressionsFromVRChatsDefaults()
         {
-            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             var fx = IndicatorPlanner.FindFx(descriptor);
             Assert.That(plan.blockers, Is.Empty);
@@ -69,13 +69,13 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(descriptor.expressionParameters.parameters.Skip(3).Select(p => p.saved), Has.All.False);
             Assert.That(descriptor.expressionsMenu, Is.Not.Null);
             Assert.That(descriptor.expressionsMenu.Parameters, Is.EqualTo(descriptor.expressionParameters));
-            Assert.That(IndicatorPlanner.Plan(setup, false).IsUpToDate, Is.True);
+            Assert.That(IndicatorPlanner.Plan(setup).IsUpToDate, Is.True);
         }
 
         [Test]
         public void WritesOffAndOnStatesThatDriveTheBoolLocally()
         {
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             var machine = IndicatorPlanner.FindFx(descriptor).layers.First(l => l.name == Bools[0]).stateMachine;
             Assert.That(machine.states.Select(s => s.state.name), Is.EqualTo(new[] { "Off", "On" }));
@@ -97,7 +97,7 @@ namespace bHaptics.VRChatAvatar.Tests
             renderer.bones.First(b => b.name == "Head_0").localScale = Vector3.zero;
             try
             {
-                IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+                IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
                 var machine = IndicatorPlanner.FindFx(descriptor).layers.First(l => l.name == Bools[0]).stateMachine;
                 var on = (AnimationClip)machine.states.First(s => s.state.name == "On").state.motion;
@@ -118,7 +118,7 @@ namespace bHaptics.VRChatAvatar.Tests
             var originalAssets = AssetDatabase.LoadAllAssetsAtPath(FxPath).Length;
             GiveFx(original);
 
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             var fx = IndicatorPlanner.FindFx(descriptor);
             Assert.That(fx, Is.Not.EqualTo(original));
@@ -136,7 +136,7 @@ namespace bHaptics.VRChatAvatar.Tests
             original.layers[0].stateMachine.AddState("Mine").writeDefaultValues = true;
             GiveFx(original);
 
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             var states = IndicatorPlanner.FindFx(descriptor).layers.Where(l => l.name.StartsWith("bHaptics/")).SelectMany(l => l.stateMachine.states);
             Assert.That(states.Select(s => s.state.writeDefaultValues), Has.All.True);
@@ -150,7 +150,7 @@ namespace bHaptics.VRChatAvatar.Tests
             original.AddParameter(IndicatorPlanner.IsLocal, type);
             GiveFx(original);
 
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             var fx = IndicatorPlanner.FindFx(descriptor);
             var modes = fx.layers.Where(l => l.name.StartsWith("bHaptics/")).SelectMany(l => l.stateMachine.states)
@@ -158,7 +158,7 @@ namespace bHaptics.VRChatAvatar.Tests
                 .Where(c => c.parameter == IndicatorPlanner.IsLocal).Select(c => c.mode).Distinct();
             Assert.That(modes, Is.EquivalentTo(new[] { local, remote }));
             Assert.That(fx.parameters.Single(p => p.name == IndicatorPlanner.IsLocal).type, Is.EqualTo(type));
-            Assert.That(IndicatorPlanner.Plan(setup, false).IsUpToDate, Is.True);
+            Assert.That(IndicatorPlanner.Plan(setup).IsUpToDate, Is.True);
         }
 
         [Test]
@@ -175,7 +175,7 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.customExpressions = true;
             descriptor.expressionParameters = original;
 
-            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             var parameters = descriptor.expressionParameters.parameters;
             Assert.That(parameters.Select(p => p.name), Is.EqualTo(new[] { "Mine" }.Concat(Bools)));
@@ -184,21 +184,21 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(parameters.Skip(1).Select(p => p.saved), Has.All.False);
             Assert.That(parameters.Skip(1).Select(p => p.defaultValue), Has.All.EqualTo(0f));
             Assert.That(descriptor.expressionParameters.CalcTotalCost(), Is.EqualTo(plan.bitsAfter));
-            Assert.That(IndicatorPlanner.Plan(setup, false).IsUpToDate, Is.True);
+            Assert.That(IndicatorPlanner.Plan(setup).IsUpToDate, Is.True);
             Assert.That(original.parameters[1].valueType, Is.EqualTo(VRCExpressionParameters.ValueType.Int));
         }
 
         [Test]
         public void ApplyingAgain_KeepsTheBoolPositionsAndDoesntGrow()
         {
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             var first = IndicatorPlanner.FindFx(descriptor);
             var names = descriptor.expressionParameters.parameters.Select(p => p.name).ToArray();
             var assets = AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(first)).Length;
             // A renamed indicator moves its bone paths, so the layers are written again.
             device.pcIndicatorObject.name = "Lights";
 
-            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             var second = IndicatorPlanner.FindFx(descriptor);
             Assert.That(plan.layersToReplace, Is.EquivalentTo(Bools));
@@ -209,24 +209,10 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void OnQuest_RemovesTheLayersAndReceiverParameters_KeepsTheBools()
-        {
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
-            var names = descriptor.expressionParameters.parameters.Select(p => p.name).ToArray();
-
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, true));
-
-            var fx = IndicatorPlanner.FindFx(descriptor);
-            Assert.That(fx.layers.Select(l => l.name), Has.None.StartWith("bHaptics/"));
-            Assert.That(fx.parameters.Select(p => p.name), Has.None.StartWith("bOSC/"));
-            Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name), Is.EqualTo(names));
-        }
-
-        [Test]
         public void UndoPutsTheSlotsBack()
         {
             Undo.IncrementCurrentGroup();
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             Undo.PerformUndo();
 
@@ -238,7 +224,7 @@ namespace bHaptics.VRChatAvatar.Tests
         public void UndoThenRedo_LeavesTheAppliedCopyWhole()
         {
             Undo.IncrementCurrentGroup();
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             var copy = IndicatorPlanner.FindFx(descriptor);
 
             Undo.PerformUndo();
@@ -248,14 +234,14 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(fx, Is.EqualTo(copy));
             Assert.That(fx.layers.Select(l => l.name).Where(n => n.StartsWith("bHaptics/")), Is.EqualTo(Bools));
             Assert.That(fx.layers.SelectMany(l => l.stateMachine.states).Select(s => s.state.motion), Has.All.Not.Null);
-            Assert.That(IndicatorPlanner.Plan(setup, false).IsUpToDate, Is.True);
+            Assert.That(IndicatorPlanner.Plan(setup).IsUpToDate, Is.True);
         }
 
         [Test]
         public void Undo_LeavesTheCopyAsWritten()
         {
             Undo.IncrementCurrentGroup();
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             var copy = IndicatorPlanner.FindFx(descriptor);
 
             Undo.PerformUndo();
@@ -268,10 +254,10 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void UndoAfterApplyingAgain_LeavesTheNewCopyWhole()
         {
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             device.pcIndicatorObject.name = "Lights";
             Undo.IncrementCurrentGroup();
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             var second = IndicatorPlanner.FindFx(descriptor);
 
             Undo.PerformUndo();
@@ -288,7 +274,7 @@ namespace bHaptics.VRChatAvatar.Tests
             Object.DestroyImmediate(device.pcIndicatorObject);
 
             LogAssert.Expect(LogType.Warning, new Regex("weren't applied"));
-            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             Assert.That(plan.blockers, Is.Not.Empty);
             Assert.That(IndicatorPlanner.FindFx(descriptor), Is.Null);
@@ -298,7 +284,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void RemoveSetup_TakesOursOutOfNewCopies_LeavesTheAppliedOnesAlone()
         {
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             var applied = IndicatorPlanner.FindFx(descriptor);
             var appliedParameters = descriptor.expressionParameters;
 
@@ -325,7 +311,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void RemoveSetup_UndoPutsTheAppliedSlotsBack()
         {
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             var applied = IndicatorPlanner.FindFx(descriptor);
             var appliedParameters = descriptor.expressionParameters;
             Undo.IncrementCurrentGroup();
@@ -361,7 +347,7 @@ namespace bHaptics.VRChatAvatar.Tests
             original.layers[0].stateMachine.AddState("Mine Tree").motion = sharedTree;
             GiveFx(original);
 
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             var fx = IndicatorPlanner.FindFx(descriptor);
             var clips = AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(fx)).OfType<AnimationClip>().Select(c => c.name).ToList();
@@ -373,7 +359,7 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(assets.Select(a => a.name).Intersect(new[] { "Legacy Tree", "Legacy Nested Tree", "Legacy Machine", "Legacy Sub", "Legacy Any" }), Is.Empty);
             var mineTree = fx.layers[0].stateMachine.states.Single(s => s.state.name == "Mine Tree").state.motion;
             Assert.That(mineTree != null && mineTree.name == "Shared Tree" && assets.Contains(mineTree), Is.True);
-            Assert.That(IndicatorPlanner.Plan(setup, false).IsUpToDate, Is.True);
+            Assert.That(IndicatorPlanner.Plan(setup).IsUpToDate, Is.True);
             Assert.That(original.layers.Length, Is.EqualTo(2));
         }
 
@@ -407,7 +393,7 @@ namespace bHaptics.VRChatAvatar.Tests
         public void ABrokenLayerOfOurs_IsRewrittenByApply()
         {
             GiveFx(AnimatorController.CreateAnimatorControllerAtPath(FxPath));
-            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             var copy = IndicatorPlanner.FindFx(descriptor);
             var layers = copy.layers;
             layers.First(l => l.name == Bools[0]).stateMachine = null;
@@ -415,10 +401,10 @@ namespace bHaptics.VRChatAvatar.Tests
             EditorUtility.SetDirty(copy);
             AssetDatabase.SaveAssets();
 
-            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup, false));
+            var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
             Assert.That(plan.layersToReplace, Does.Contain(Bools[0]));
-            Assert.That(IndicatorPlanner.Plan(setup, false).IsUpToDate, Is.True);
+            Assert.That(IndicatorPlanner.Plan(setup).IsUpToDate, Is.True);
         }
 
         [Test]
@@ -444,7 +430,7 @@ namespace bHaptics.VRChatAvatar.Tests
             original.parameters = new[] { new VRCExpressionParameters.Parameter { name = "Mine", valueType = VRCExpressionParameters.ValueType.Float, networkSynced = true } };
             descriptor.customExpressions = true;
             descriptor.expressionParameters = original;
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
             var copy = Object.Instantiate(original);
             try
             {
@@ -465,7 +451,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void LayerWriter_IntoAControllerInMemory_KeepsEverythingInMemory()
         {
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
             var fx = new AnimatorController();
             try
             {

@@ -5,7 +5,7 @@ using VRC.SDK3.Avatars.Components;
 
 namespace bHaptics.VRChatAvatar
 {
-    /// The build target's platform, and which of a device's receiver sets uploads for it.
+    /// The build target's platform, the tool that does the build's work, and which of a device's receiver sets uploads.
     public static class Platforms
     {
         /// Set by the NDMF assembly on load: returns true when NDMF runs at upload, and with it the pass that selects the sets.
@@ -54,49 +54,49 @@ namespace bHaptics.VRChatAvatar
             return VRCFury;
         }
 
-        /// Returns true when the build target is Android or iOS, which upload the Quest set (v2m).
+        /// Returns true when the build target is Android or iOS, where VRChat limits the contacts that aren't Local Only.
         public static bool IsBuildTargetMobile()
         {
             var target = EditorUserBuildSettings.activeBuildTarget;
             return target is BuildTarget.Android or BuildTarget.iOS;
         }
 
-        /// Make the platform's set the one that uploads, and keep
-        /// the other one inactive and EditorOnly so it never does.
-        internal static void SelectUploadedSet(HapticDevice device, bool isMobile)
+        /// Make the PC set (v2) the one that uploads, on every platform, and keep
+        /// the Quest set (v2m) inactive and EditorOnly so it never does.
+        internal static void SelectUploadedSet(HapticDevice device)
         {
-            SetUploaded(device.pc, !isMobile);
-            SetUploaded(device.quest, isMobile);
-            device.pcParts.ForEach(part => SetUploaded(part, !isMobile));
-            device.questParts.ForEach(part => SetUploaded(part, isMobile));
+            SetUploaded(device.pc, true);
+            SetUploaded(device.quest, false);
+            device.pcParts.ForEach(part => SetUploaded(part, true));
+            device.questParts.ForEach(part => SetUploaded(part, false));
         }
 
         /// SelectUploadedSet for every device of setup, recorded nowhere, for a build's copy of the avatar.
         /// Another avatar's objects are left out: a copy's references to them still point at the originals.
-        internal static void SelectUploadedSets(HapticsSetup setup, bool isMobile)
+        internal static void SelectUploadedSets(HapticsSetup setup)
         {
             foreach (var device in setup.devices)
             {
                 if (setup.IsOnThisAvatar(device))
                 {
-                    SelectUploadedSet(device, isMobile);
+                    SelectUploadedSet(device);
                 }
             }
         }
 
-        /// Returns true when every existing set and part of device uploads only on its own platform.
-        public static bool MatchesPlatform(HapticDevice device, bool isMobile)
+        /// Returns true when device's existing PC set and parts upload and its Quest ones don't.
+        public static bool UploadsPcSet(HapticDevice device)
         {
-            return Matches(device.pc, !isMobile) && Matches(device.quest, isMobile)
-                && device.pcParts.TrueForAll(part => Matches(part, !isMobile))
-                && device.questParts.TrueForAll(part => Matches(part, isMobile));
+            return Matches(device.pc, true) && Matches(device.quest, false)
+                && device.pcParts.TrueForAll(part => Matches(part, true))
+                && device.questParts.TrueForAll(part => Matches(part, false));
         }
 
-        /// Returns true when some device of setup uploads the other platform's set; Switch Receivers fixes it.
-        /// Another avatar's objects are left out.
-        public static bool HasMismatch(HapticsSetup setup, bool isMobile)
+        /// Returns true when some device of setup uploads its Quest set, as one set up for Quest before v2 served
+        /// every platform does; Switch Receivers fixes it. Another avatar's objects are left out.
+        public static bool HasMismatch(HapticsSetup setup)
         {
-            return setup.devices.Exists(device => setup.IsOnThisAvatar(device) && !MatchesPlatform(device, isMobile));
+            return setup.devices.Exists(device => setup.IsOnThisAvatar(device) && !UploadsPcSet(device));
         }
 
         /// Activate target and clear its tag, or deactivate it and tag it EditorOnly so it never uploads.

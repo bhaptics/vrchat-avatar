@@ -50,14 +50,13 @@ namespace bHaptics.VRChatAvatar
                 return true;
             }
 
-            var isMobile = Platforms.IsBuildTargetMobile();
-            var plan = IndicatorPlanner.Plan(setup, isMobile);
+            var plan = IndicatorPlanner.Plan(setup);
             if (Platforms.GetBuildTool(setup, plan) != Platforms.VRCFury)
             {
                 return true;
             }
 
-            Platforms.SelectUploadedSets(setup, isMobile);
+            Platforms.SelectUploadedSets(setup);
             if (plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
             {
                 plan.blockers.Add(IndicatorApplier.AacMissing);
@@ -66,8 +65,8 @@ namespace bHaptics.VRChatAvatar
             if (plan.blockers.Count > 0)
             {
                 IndicatorApplier.LeaveOutIndicators(setup, string.Join(" ", plan.blockers));
-                // The Bools still go in as a Quest build declares them, so they keep their positions.
-                plan = IndicatorPlanner.PlanBoolsOnly(setup, isMobile);
+                // The Bools still go in, without layers, so they keep their positions.
+                plan = IndicatorPlanner.PlanBoolsOnly(setup);
             }
 
             if (plan.blockers.Count > 0 || plan.bools.Count == 0)
