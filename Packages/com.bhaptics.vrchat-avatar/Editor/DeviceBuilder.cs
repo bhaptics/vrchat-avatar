@@ -8,7 +8,7 @@ namespace bHaptics.VRChatAvatar
     /// Builds a device's scene objects from its definition; records nothing for Undo.
     internal static class DeviceBuilder
     {
-        /// Create the device root, Offset, receiver sets, meshes and indicator. The build target's set is active.
+        /// Create the device root, Offset, receiver set, mesh and indicator.
         public static HapticDevice CreateDevice(Transform avatarRoot, DeviceDefinition definition)
         {
             var parent = DevicePlacements.GetDeviceRootParent(avatarRoot, definition);
@@ -38,21 +38,21 @@ namespace bHaptics.VRChatAvatar
             return device;
         }
 
-        /// Create both receiver sets under device's Offset, and a glove's fingertip parts under its finger bones.
+        /// Create the receiver set under device's Offset, and a glove's fingertip parts under its finger bones.
+        /// No Quest set: v2 serves every platform. A device keeps the one an earlier version made until it's reset.
         public static void CreateReceiverSets(Transform avatarRoot, HapticDevice device)
         {
             device.pcParts.Clear();
             device.questParts.Clear();
             device.pc = CreateReceiverSet("PC", avatarRoot, device, device.definition.pc, device.pcParts);
-            device.quest = CreateReceiverSet("Quest", avatarRoot, device, device.definition.quest, device.questParts);
-            Platforms.SelectUploadedSet(device);
+            device.quest = null;
+            device.questMeshObject = null;
         }
 
-        /// Meshes go inside their platform's set, so they follow its active state and EditorOnly tag.
+        /// The mesh goes inside the set, so it follows its active state and EditorOnly tag.
         public static void AddMeshes(HapticDevice device)
         {
             device.pcMeshObject = AddMesh(device.pc, device.definition.pcMesh, device.definition.pcMaterial);
-            device.questMeshObject = AddMesh(device.quest, device.definition.questMesh, device.definition.questMaterial);
             ApplyShowMesh(device);
         }
 

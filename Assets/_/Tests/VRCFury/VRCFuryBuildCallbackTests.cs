@@ -156,9 +156,15 @@ namespace bHaptics.VRChatAvatar.Tests
             return device;
         }
 
-        /// Make device upload its Quest set, as one set up for Quest by an earlier version does.
+        /// Give device a Quest set as an earlier version made it, if it has none, and make it the one that uploads.
         private static void SelectQuestSet(HapticDevice device)
         {
+            if (device.quest == null)
+            {
+                device.quest = new GameObject("Quest");
+                device.quest.transform.SetParent(device.offset, false);
+            }
+
             Platforms.SetUploaded(device.pc, false);
             Platforms.SetUploaded(device.quest, true);
             device.pcParts.ForEach(part => Platforms.SetUploaded(part, false));

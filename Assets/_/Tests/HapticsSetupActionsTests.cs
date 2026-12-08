@@ -61,9 +61,9 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(device.offset.parent, Is.EqualTo(device.deviceRoot));
             Assert.That(device.offset.GetComponent<DeviceOffset>(), Is.Not.Null);
             Assert.That(device.pc.transform.parent, Is.EqualTo(device.offset));
-            Assert.That(device.quest.transform.parent, Is.EqualTo(device.offset));
             Assert.That(device.pc.GetComponentsInChildren<VRCContactReceiver>(true).Length, Is.EqualTo(4));
-            Assert.That(device.quest.GetComponentsInChildren<VRCContactReceiver>(true).Length, Is.EqualTo(2));
+            Assert.That(device.quest == null, Is.True, "v2 serves every platform, so there's no Quest set.");
+            Assert.That(CountReceivers(), Is.EqualTo(4));
         }
 
         [Test]
@@ -102,11 +102,12 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void AddDevice_UploadsOnlyThePcSet()
+        public void AddDevice_UploadsThePcSet()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
 
-            AssertUploadsSet(device, false);
+            Assert.That(device.pc.activeSelf, Is.True);
+            Assert.That(device.pc.tag, Is.EqualTo("Untagged"));
         }
 
         [Test]
@@ -278,19 +279,31 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void ResetDevice_ReplacesBothSets()
+        public void ResetDevice_ReplacesTheSet()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
             var oldPc = device.pc;
-            var oldQuest = device.quest;
 
             var reset = HapticsSetupActions.ResetDevice(setup, definition);
 
             Assert.That(reset, Is.True);
-            Assert.That(oldPc == null && oldQuest == null, Is.True);
+            Assert.That(oldPc == null, Is.True);
             Assert.That(device.pc.transform.parent, Is.EqualTo(device.offset));
-            Assert.That(device.quest.transform.parent, Is.EqualTo(device.offset));
-            Assert.That(CountReceivers(), Is.EqualTo(6));
+            Assert.That(CountReceivers(), Is.EqualTo(4));
+        }
+
+        [Test]
+        public void ResetDevice_TakesOutAQuestSetFromAnEarlierVersion()
+        {
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            SelectQuestSet(device);
+            var oldQuest = device.quest;
+
+            HapticsSetupActions.ResetDevice(setup, definition);
+
+            Assert.That(oldQuest == null && device.quest == null, Is.True);
+            Assert.That(Platforms.UploadsPcSet(device), Is.True);
+            Assert.That(CountReceivers(), Is.EqualTo(4));
         }
 
         [Test]
@@ -316,7 +329,7 @@ namespace bHaptics.VRChatAvatar.Tests
             HapticsSetupActions.ResetDevice(setup, definition);
 
             Assert.That(movedPc == null, Is.True);
-            Assert.That(CountReceivers(), Is.EqualTo(6));
+            Assert.That(CountReceivers(), Is.EqualTo(4));
         }
 
         [Test]
@@ -339,7 +352,6 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
             var pcId = device.pc.GetInstanceID();
-            var questId = device.quest.GetInstanceID();
             Undo.IncrementCurrentGroup();
             HapticsSetupActions.ResetDevice(setup, definition);
 
@@ -347,8 +359,7 @@ namespace bHaptics.VRChatAvatar.Tests
 
             var restored = setup.FindDevice(definition);
             Assert.That(restored.pc.GetInstanceID(), Is.EqualTo(pcId));
-            Assert.That(restored.quest.GetInstanceID(), Is.EqualTo(questId));
-            Assert.That(CountReceivers(), Is.EqualTo(6));
+            Assert.That(CountReceivers(), Is.EqualTo(4));
         }
 
         [Test]
@@ -359,16 +370,14 @@ namespace bHaptics.VRChatAvatar.Tests
             HapticsSetupActions.ResetDevice(setup, definition);
             var device = setup.FindDevice(definition);
             var pcId = device.pc.GetInstanceID();
-            var questId = device.quest.GetInstanceID();
 
             Undo.PerformUndo();
             Undo.PerformRedo();
 
             var redone = setup.FindDevice(definition);
             Assert.That(redone.pc != null && redone.pc.GetInstanceID() == pcId, Is.True);
-            Assert.That(redone.quest != null && redone.quest.GetInstanceID() == questId, Is.True);
             Assert.That(redone.pc.transform.parent, Is.EqualTo(redone.offset));
-            Assert.That(CountReceivers(), Is.EqualTo(6));
+            Assert.That(CountReceivers(), Is.EqualTo(4));
         }
 
         [Test]
@@ -403,7 +412,7 @@ namespace bHaptics.VRChatAvatar.Tests
             var switched = HapticsSetupActions.SwitchReceiverSets(setup);
 
             Assert.That(switched, Is.EqualTo(0));
-            AssertUploadsSet(device, false);
+            Assert.That(Platforms.UploadsPcSet(device), Is.True);
         }
 
         [Test]
@@ -519,7 +528,6 @@ namespace bHaptics.VRChatAvatar.Tests
 
             Assert.That(device.showMesh, Is.True);
             AssertMeshShown(device.pcMeshObject, true);
-            AssertMeshShown(device.questMeshObject, true);
         }
 
         [Test]
@@ -530,7 +538,6 @@ namespace bHaptics.VRChatAvatar.Tests
             var device = HapticsSetupActions.AddDevice(setup, definition);
 
             Assert.That(device.pcMeshObject.transform.localPosition, Is.EqualTo(Vector3.zero));
-            Assert.That(device.questMeshObject.transform.localPosition, Is.EqualTo(Vector3.zero));
         }
 
         [Test]
@@ -544,7 +551,6 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(changed, Is.True);
             Assert.That(device.showMesh, Is.False);
             AssertMeshShown(device.pcMeshObject, false);
-            AssertMeshShown(device.questMeshObject, false);
         }
 
         [Test]
@@ -558,7 +564,6 @@ namespace bHaptics.VRChatAvatar.Tests
 
             Assert.That(device.showMesh, Is.True);
             AssertMeshShown(device.pcMeshObject, true);
-            AssertMeshShown(device.questMeshObject, true);
         }
 
         [Test]
@@ -573,7 +578,6 @@ namespace bHaptics.VRChatAvatar.Tests
 
             Assert.That(setup.FindDevice(definition).showMesh, Is.True);
             AssertMeshShown(device.pcMeshObject, true);
-            AssertMeshShown(device.questMeshObject, true);
         }
 
         [Test]
@@ -600,7 +604,6 @@ namespace bHaptics.VRChatAvatar.Tests
 
             Assert.That(oldMesh == null, Is.True);
             AssertMeshShown(device.pcMeshObject, false);
-            AssertMeshShown(device.questMeshObject, false);
         }
 
         [Test]
@@ -613,7 +616,6 @@ namespace bHaptics.VRChatAvatar.Tests
             var modelBones = model.GetComponentInChildren<SkinnedMeshRenderer>().bones;
             var bones = device.pcIndicatorObject.GetComponent<SkinnedMeshRenderer>().bones;
             Assert.That(device.pcIndicatorObject.transform.parent, Is.EqualTo(device.pc.transform));
-            Assert.That(device.quest.GetComponentsInChildren<SkinnedMeshRenderer>(true), Is.Empty);
             Assert.That(bones.Select(b => b.name), Is.EqualTo(modelBones.Select(b => b.name)));
             for (var i = 0; i < bones.Length; i++)
             {
@@ -691,7 +693,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void RemoveSetup_DeletesASetMovedOutOfTheDevice()
         {
-            HapticsSetupActions.AddDevice(setup, definition).quest.transform.SetParent(avatar.transform, false);
+            HapticsSetupActions.AddDevice(setup, definition).pc.transform.SetParent(avatar.transform, false);
 
             HapticsSetupActions.RemoveSetup(setup);
 
@@ -710,7 +712,7 @@ namespace bHaptics.VRChatAvatar.Tests
             var restored = avatar.GetComponent<HapticsSetup>();
             Assert.That(restored != null, Is.True);
             Assert.That(restored.FindDevice(definition).deviceRoot != null, Is.True);
-            Assert.That(CountReceivers(), Is.EqualTo(6));
+            Assert.That(CountReceivers(), Is.EqualTo(4));
         }
 
         [Test]
@@ -784,9 +786,9 @@ namespace bHaptics.VRChatAvatar.Tests
 
             HapticsSetupActions.ResetDevice(setup, definition);
 
-            Assert.That(GetRemovedNames(), Is.EqualTo(new[] { "PC", "Quest" }));
-            Assert.That(GetAddedNames(), Is.EqualTo(new[] { "PC", "Quest" }));
-            Assert.That(GetOverrides(setup), Does.Contain("devices.Array.data[0].pc").And.Contain("devices.Array.data[0].quest"));
+            Assert.That(GetRemovedNames(), Is.EqualTo(new[] { "PC" }));
+            Assert.That(GetAddedNames(), Is.EqualTo(new[] { "PC" }));
+            Assert.That(GetOverrides(setup), Does.Contain("devices.Array.data[0].pc"));
             Undo.PerformUndo();
             Assert.That(DescribeOverrides(), Is.EqualTo(before));
         }
@@ -923,9 +925,18 @@ namespace bHaptics.VRChatAvatar.Tests
             return $"added: {string.Join(", ", GetAddedNames())} | removed: {string.Join(", ", GetRemovedNames())} | setup: {string.Join(", ", GetOverrides(setup))}";
         }
 
-        /// Make device upload its Quest set, as one set up for Quest by an earlier version does.
+        /// Give device a Quest set as an earlier version made it, if it has none, and make it the one that uploads.
         private static void SelectQuestSet(HapticDevice device)
         {
+            if (device.quest == null)
+            {
+                device.quest = new GameObject("Quest");
+                device.quest.transform.SetParent(device.offset, false);
+                var node = new GameObject("Node 0");
+                node.transform.SetParent(device.quest.transform, false);
+                node.AddComponent<VRCContactReceiver>().parameter = "bOSC/v2m/Head/0/self";
+            }
+
             Platforms.SetUploaded(device.pc, false);
             Platforms.SetUploaded(device.quest, true);
             device.pcParts.ForEach(part => Platforms.SetUploaded(part, false));
@@ -943,12 +954,10 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(kept.tag, Is.EqualTo("EditorOnly"));
         }
 
-        /// Give the test definition a mesh for each platform: Unity's built-in cube.
+        /// Give the test definition a mesh: Unity's built-in cube.
         private void GiveDefinitionMeshes()
         {
-            var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-            definition.pcMesh = cube;
-            definition.questMesh = cube;
+            definition.pcMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
         }
 
         /// Give the test definition the shipped Head indicator model; the builder reads only the model, not the nodes. Returns the model.

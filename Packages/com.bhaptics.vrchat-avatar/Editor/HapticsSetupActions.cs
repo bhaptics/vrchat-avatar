@@ -106,7 +106,6 @@ namespace bHaptics.VRChatAvatar
             DeviceBuilder.AddIndicator(device);
 
             Undo.RegisterCreatedObjectUndo(device.pc, undoName);
-            Undo.RegisterCreatedObjectUndo(device.quest, undoName);
             RegisterCreatedParts(device, undoName);
             PrefabUtility.RecordPrefabInstancePropertyModifications(setup);
 
