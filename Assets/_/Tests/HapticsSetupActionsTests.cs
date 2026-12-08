@@ -831,7 +831,7 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(PrefabUtility.HasPrefabInstanceAnyOverrides(avatar, false), Is.False);
         }
 
-        /// Two PC nodes and one Quest node, each with a self and an others receiver, and no mesh.
+        /// Two nodes, each with a self and an others receiver, and no mesh.
         private static DeviceDefinition CreateDefinition()
         {
             var definition = ScriptableObject.CreateInstance<DeviceDefinition>();
@@ -839,7 +839,6 @@ namespace bHaptics.VRChatAvatar.Tests
             definition.productName = "Test Product";
             definition.bone = HumanBodyBones.Head;
             definition.pc = new[] { CreateNode("Node 0", "bOSC/v2/Head/0"), CreateNode("Node 1", "bOSC/v2/Head/1") };
-            definition.quest = new[] { CreateNode("Node 0", "bOSC/v2m/Head/0") };
             return definition;
         }
 

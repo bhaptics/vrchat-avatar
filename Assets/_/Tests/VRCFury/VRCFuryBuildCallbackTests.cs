@@ -181,7 +181,6 @@ namespace bHaptics.VRChatAvatar.Tests
             created.displayName = "Test";
             created.bone = HumanBodyBones.Head;
             created.pc = new[] { CreateNode("bOSC/v2/Head/0") };
-            created.quest = new[] { CreateNode("bOSC/v2m/Head/0") };
             // Head_0 to Head_3 are the shipped Head indicator's bones.
             created.pcIndicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
             return created;

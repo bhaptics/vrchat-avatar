@@ -14,7 +14,6 @@ namespace bHaptics.VRChatAvatar
         // DevicePlacements.GetOrigin picks the origin per kind.
         public Vector3 position;
         public Node[] pc;
-        public Node[] quest;
         public Mesh pcMesh;
         public Material pcMaterial;
         // One SkinnedMeshRenderer in pcMesh's space, with a bone per PC

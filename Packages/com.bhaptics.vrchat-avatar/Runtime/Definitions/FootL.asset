@@ -90,8 +90,9 @@ MonoBehaviour:
       - Hand
       - Head
       - Torso
-  quest: []
   pcMesh: {fileID: 0}
   pcMaterial: {fileID: 0}
+  pcIndicatorModel: {fileID: 0}
+  pcIndicatorMaterial: {fileID: 0}
   questMesh: {fileID: 0}
   questMaterial: {fileID: 0}
