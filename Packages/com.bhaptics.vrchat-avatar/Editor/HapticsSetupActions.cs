@@ -202,6 +202,43 @@ namespace bHaptics.VRChatAvatar
             return true;
         }
 
+        /// Switch the device's mesh between its high-poly and low-poly one, in the same mesh object, recorded for
+        /// Undo. Returns false when setup doesn't have the device or its definition has only one mesh.
+        public static bool SetMeshType(HapticsSetup setup, DeviceDefinition definition, MeshType type)
+        {
+            var device = FindEditableDevice(setup, definition);
+            if (device == null)
+            {
+                return false;
+            }
+
+            if (definition.lowPolyMesh == null)
+            {
+                Debug.LogWarning($"[bHaptics] {definition.displayName} has only one mesh.", setup);
+                return false;
+            }
+
+            var undoName = $"Set bHaptics {definition.displayName} Mesh Type";
+            // One RecordObjects call for all targets: see the class comment.
+            var targets = new List<Object> { setup };
+            if (device.pcMeshObject != null)
+            {
+                targets.Add(device.pcMeshObject.GetComponent<MeshFilter>());
+                targets.Add(device.pcMeshObject.GetComponent<MeshRenderer>());
+            }
+
+            Undo.RecordObjects(targets.ToArray(), undoName);
+            device.meshType = type;
+            DeviceBuilder.ApplyMeshType(device);
+            foreach (var target in targets)
+            {
+                PrefabUtility.RecordPrefabInstancePropertyModifications(target);
+            }
+
+            Debug.Log($"[bHaptics] Set the {definition.displayName} mesh to {(type == MeshType.LowPoly ? "Low Poly" : "High Poly")}.", setup);
+            return true;
+        }
+
         /// Show or hide the device's indicator, recorded for Undo. Returns false when setup doesn't have the device.
         public static bool SetIndicatorShown(HapticsSetup setup, DeviceDefinition definition, bool shown)
         {

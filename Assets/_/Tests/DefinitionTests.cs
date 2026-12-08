@@ -84,7 +84,7 @@ namespace bHaptics.VRChatAvatar.Tests
             var root = new GameObject("Avatar");
             try
             {
-                var materials = LoadDefinitions().SelectMany(d => new[] { d.pcMaterial, d.questMaterial, d.pcIndicatorMaterial });
+                var materials = LoadDefinitions().SelectMany(d => new[] { d.pcMaterial, d.lowPolyMaterial, d.pcIndicatorMaterial });
                 foreach (var material in materials.Where(m => m != null).Distinct())
                 {
                     var child = new GameObject(material.name);

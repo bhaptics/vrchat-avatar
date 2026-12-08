@@ -553,6 +553,78 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void AddDevice_ShowsTheHighPolyMesh()
+        {
+            GiveDefinitionMeshes();
+
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+
+            Assert.That(device.meshType, Is.EqualTo(MeshType.HighPoly));
+            AssertMesh(device, definition.pcMesh, definition.pcMaterial);
+        }
+
+        [Test]
+        public void SetMeshType_SwapsTheMeshInTheSameObject()
+        {
+            GiveDefinitionMeshes();
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            var meshObject = device.pcMeshObject;
+
+            var set = HapticsSetupActions.SetMeshType(setup, definition, MeshType.LowPoly);
+
+            Assert.That(set, Is.True);
+            Assert.That(device.pcMeshObject, Is.EqualTo(meshObject));
+            AssertMesh(device, definition.lowPolyMesh, definition.lowPolyMaterial);
+
+            HapticsSetupActions.SetMeshType(setup, definition, MeshType.HighPoly);
+
+            AssertMesh(device, definition.pcMesh, definition.pcMaterial);
+        }
+
+        [Test]
+        public void SetMeshType_UndoBringsBackTheSettingAndTheMesh()
+        {
+            GiveDefinitionMeshes();
+            HapticsSetupActions.AddDevice(setup, definition);
+            Undo.IncrementCurrentGroup();
+            HapticsSetupActions.SetMeshType(setup, definition, MeshType.LowPoly);
+
+            Undo.PerformUndo();
+
+            var restored = setup.FindDevice(definition);
+            Assert.That(restored.meshType, Is.EqualTo(MeshType.HighPoly));
+            AssertMesh(restored, definition.pcMesh, definition.pcMaterial);
+        }
+
+        [Test]
+        public void SetMeshType_RefusesADefinitionWithOneMesh()
+        {
+            GiveDefinitionMeshes();
+            definition.lowPolyMesh = null;
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+
+            LogAssert.Expect(LogType.Warning, new Regex("has only one mesh"));
+            var set = HapticsSetupActions.SetMeshType(setup, definition, MeshType.LowPoly);
+
+            Assert.That(set, Is.False);
+            Assert.That(device.meshType, Is.EqualTo(MeshType.HighPoly));
+        }
+
+        [Test]
+        public void ResetDevice_KeepsTheMeshType()
+        {
+            GiveDefinitionMeshes();
+            HapticsSetupActions.AddDevice(setup, definition);
+            HapticsSetupActions.SetMeshType(setup, definition, MeshType.LowPoly);
+
+            HapticsSetupActions.ResetDevice(setup, definition);
+
+            var device = setup.FindDevice(definition);
+            Assert.That(device.meshType, Is.EqualTo(MeshType.LowPoly));
+            AssertMesh(device, definition.lowPolyMesh, definition.lowPolyMaterial);
+        }
+
+        [Test]
         public void SetMeshShown_WorksWithoutMeshes()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
@@ -799,6 +871,23 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void SetMeshType_OnAPrefabInstance_RecordsOverridesThatUndoReverts()
+        {
+            GiveDefinitionMeshes();
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            MakePrefabInstance();
+            Undo.IncrementCurrentGroup();
+
+            HapticsSetupActions.SetMeshType(setup, definition, MeshType.LowPoly);
+
+            Assert.That(GetOverrides(setup), Does.Contain("devices.Array.data[0].meshType"));
+            Assert.That(GetOverrides(device.pcMeshObject.GetComponent<MeshFilter>()), Is.EqualTo(new[] { "m_Mesh" }));
+            Assert.That(GetOverrides(device.pcMeshObject.GetComponent<MeshRenderer>()), Is.EqualTo(new[] { "m_Materials.Array.data[0]" }));
+            Undo.PerformUndo();
+            Assert.That(PrefabUtility.HasPrefabInstanceAnyOverrides(avatar, false), Is.False);
+        }
+
+        [Test]
         public void RemoveSetup_OnAPrefabInstance_RecordsOverridesThatUndoReverts()
         {
             HapticsSetupActions.AddDevice(setup, definition);
@@ -924,10 +1013,23 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(device.pc.tag, Is.EqualTo("EditorOnly"));
         }
 
-        /// Give the test definition a mesh: Unity's built-in cube.
+        /// Give the test definition its meshes, Unity's built-in cube and, as the low-poly one, its quad,
+        /// each with the shipped material of that kind.
         private void GiveDefinitionMeshes()
         {
+            const string folder = "Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/TactSuitPro";
             definition.pcMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            definition.pcMaterial = AssetDatabase.LoadAssetAtPath<Material>($"{folder}/PC/TSP_Atlas_PC.mat");
+            definition.lowPolyMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            definition.lowPolyMaterial = AssetDatabase.LoadAssetAtPath<Material>($"{folder}/Quest/TSP_Atlas_Quest.mat");
+        }
+
+        /// Assert that device's mesh object shows mesh with material.
+        private static void AssertMesh(HapticDevice device, Mesh mesh, Material material)
+        {
+            Assert.That(mesh, Is.Not.Null);
+            Assert.That(device.pcMeshObject.GetComponent<MeshFilter>().sharedMesh, Is.EqualTo(mesh));
+            Assert.That(device.pcMeshObject.GetComponent<MeshRenderer>().sharedMaterial, Is.EqualTo(material));
         }
 
         /// Give the test definition the shipped Head indicator model; the builder reads only the model, not the nodes. Returns the model.

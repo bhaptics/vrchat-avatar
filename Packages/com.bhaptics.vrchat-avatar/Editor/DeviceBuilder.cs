@@ -53,7 +53,23 @@ namespace bHaptics.VRChatAvatar
         public static void AddMeshes(HapticDevice device)
         {
             device.pcMeshObject = AddMesh(device.pc, device.definition.pcMesh, device.definition.pcMaterial);
+            ApplyMeshType(device);
             ApplyShowMesh(device);
+        }
+
+        /// Put the mesh and material of device's Mesh Type into its mesh object, which stays where it is.
+        /// A definition without a low-poly mesh keeps its only one.
+        public static void ApplyMeshType(HapticDevice device)
+        {
+            if (device.pcMeshObject == null)
+            {
+                return;
+            }
+
+            var definition = device.definition;
+            var lowPoly = device.meshType == MeshType.LowPoly && definition.lowPolyMesh != null;
+            device.pcMeshObject.GetComponent<MeshFilter>().sharedMesh = lowPoly ? definition.lowPolyMesh : definition.pcMesh;
+            device.pcMeshObject.GetComponent<MeshRenderer>().sharedMaterial = lowPoly ? definition.lowPolyMaterial : definition.pcMaterial;
         }
 
         /// Hidden meshes are inactive and EditorOnly, so they never upload.

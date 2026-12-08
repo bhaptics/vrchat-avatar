@@ -115,5 +115,5 @@ MonoBehaviour:
   pcIndicatorModel: {fileID: 3307802407565453216, guid: d726028a965ed4249b5fa9de2eba9074,
     type: 3}
   pcIndicatorMaterial: {fileID: 2100000, guid: 24a5b6c723e3f4d4a91844078043b8c6, type: 2}
-  questMesh: {fileID: 0}
-  questMaterial: {fileID: 0}
+  lowPolyMesh: {fileID: 0}
+  lowPolyMaterial: {fileID: 0}

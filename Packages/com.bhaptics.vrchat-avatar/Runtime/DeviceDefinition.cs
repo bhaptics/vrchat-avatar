@@ -20,8 +20,9 @@ namespace bHaptics.VRChatAvatar
         // node named by Indicators.GetBoneName; empty: no indicator.
         public GameObject pcIndicatorModel;
         public Material pcIndicatorMaterial;
-        public Mesh questMesh;
-        public Material questMaterial;
+        // A lighter mesh the user can pick as the device's Mesh Type; empty: pcMesh is the only one.
+        public Mesh lowPolyMesh;
+        public Material lowPolyMaterial;
 
         [Serializable]
         public class Node
