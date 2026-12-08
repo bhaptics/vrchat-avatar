@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using VRC.Dynamics;
-using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Dynamics.Contact.Components;
 
 namespace bHaptics.VRChatAvatar
@@ -19,9 +18,7 @@ namespace bHaptics.VRChatAvatar
 
         public enum ProblemKind
         {
-            Mixed,
-            WrongSchema,
-            FxSchema, // Apply Indicators fixes it, not Switch Receivers
+            QuestSchema, // v2m receivers: discontinued, so an avatar carrying them is set up again before it uploads
             TooManyContacts,
             Renamed, // shows in the build, after other tools ran
         }
@@ -81,31 +78,13 @@ namespace bHaptics.VRChatAvatar
                     + $"{Describe(renamed.Select(receiver => receiver.parameter))}. Leave bOSC/ parameters out of that tool's renaming."));
             }
 
-            var pc = haptic.Where(receiver => receiver.parameter.StartsWith("bOSC/v2/")).ToList();
+            // On every platform, new uploads and updates alike: v2 serves them all, and v2 with v2m confuses the Players.
             var quest = haptic.Where(receiver => receiver.parameter.StartsWith("bOSC/v2m/")).ToList();
-            const string remedy = "Click Switch Receivers Now in bHaptics Setup, or delete the ones that aren't a device's.";
-            if (pc.Count > 0 && quest.Count > 0)
+            if (quest.Count > 0)
             {
-                // Name the Quest ones: every platform uploads v2 now, so they're the ones to take out.
-                problems.Add(Create(ProblemKind.Mixed,
-                    $"PC (v2) and Quest (v2m) receivers would upload together, and the bHaptics Players misbehave on that: {Describe(quest.Select(receiver => receiver.name))}. {remedy}"));
-            }
-            else if (!isMobile && quest.Count > 0)
-            {
-                // A Quest build still passes them: avatars made with v2m keep working there.
-                problems.Add(Create(ProblemKind.WrongSchema, $"Quest (v2m) receivers would upload in a PC build: {Describe(quest.Select(receiver => receiver.name))}. {remedy}"));
-            }
-
-            // The Players read the FX's parameters over OSC too, so
-            // v2m parameters left in it count as that schema.
-            var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
-            var fx = descriptor != null ? IndicatorPlanner.FindPlayedFx(descriptor) : null;
-            var declared = fx != null && !isMobile ? fx.parameters.Select(p => p.name).Where(name => name.StartsWith("bOSC/v2m/")).ToList() : new List<string>();
-            if (declared.Count > 0)
-            {
-                problems.Add(Create(ProblemKind.FxSchema,
-                    $"The FX declares Quest (v2m) parameters, which this PC build would upload: {Describe(declared)}. "
-                    + "Apply Indicators in bHaptics Setup to rebuild it, or delete them from the FX."));
+                problems.Add(Create(ProblemKind.QuestSchema,
+                    $"Quest (v2m) receivers would upload, and every platform uses the PC (v2) ones now: {Describe(quest.Select(receiver => receiver.name))}. "
+                    + "Click Switch Receivers Now in bHaptics Setup for a device's. Delete the ones the legacy package added, and add those devices in bHaptics Setup."));
             }
 
             if (isMobile)

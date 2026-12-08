@@ -190,7 +190,6 @@ namespace bHaptics.VRChatAvatar.Tests
             var fx = IndicatorPlanner.FindFx(descriptor);
             Assert.That(fx.layers.Select(l => l.name), Has.None.StartWith("bHaptics"));
             Assert.That(fx.parameters.Select(p => p.name), Has.None.EqualTo(otherSchema));
-            Assert.That(UploadChecks.GetProblems(avatar.transform, false).Select(p => p.kind), Has.None.EqualTo(UploadChecks.ProblemKind.FxSchema));
         }
 
         [Test]

@@ -44,12 +44,12 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void QuestReceivers_BlockOnlyAPcUpload()
+        public void QuestReceivers_BlockEitherUpload()
         {
             AddReceiver("bOSC/v2m/Head/0/self", avatar.transform);
 
-            Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.WrongSchema }));
-            Assert.That(GetKinds(true), Is.Empty);
+            Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }));
+            Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }));
         }
 
         [Test]
@@ -58,8 +58,8 @@ namespace bHaptics.VRChatAvatar.Tests
             AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
             AddReceiver("bOSC/v2m/Head/0/self", avatar.transform);
 
-            Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.Mixed }));
-            Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.Mixed }));
+            Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }));
+            Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }));
         }
 
         [Test]
@@ -78,7 +78,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void ContactsThatArentLocalOnly_BlockAQuestUploadPastTheLimit()
         {
-            AddReceiver("bOSC/v2m/Head/0/self", avatar.transform);
+            AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
             AddSenders(UploadChecks.QuestContactLimit);
             Assert.That(GetKinds(true), Is.Empty);
 
@@ -99,7 +99,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void InactiveContacts_CountTowardTheQuestLimit_EditorOnlyOnesDont()
         {
-            AddReceiver("bOSC/v2m/Head/0/self", avatar.transform);
+            AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
             AddSenders(UploadChecks.QuestContactLimit);
             AddSenders(1)[0].tag = "EditorOnly";
             Assert.That(GetKinds(true), Is.Empty);
@@ -114,7 +114,7 @@ namespace bHaptics.VRChatAvatar.Tests
             AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
             AddReceiver("bOSC/v2m/Head/0/self", avatar.transform);
 
-            LogAssert.Expect(LogType.Error, new Regex(@"\[bHaptics\] Upload blocked: PC \(v2\) and Quest \(v2m\)"));
+            LogAssert.Expect(LogType.Error, new Regex(@"\[bHaptics\] Upload blocked: Quest \(v2m\) receivers would upload"));
             Assert.That(new UploadCheckCallback().OnPreprocessAvatar(avatar), Is.False);
         }
 
@@ -127,45 +127,11 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void QuestFxParameters_BlockAPcUpload()
+        public void ParametersOnlyTheFxDeclares_BlockNeitherUpload()
         {
+            // The Players play receivers; a v2m parameter left in the FX alone reaches neither.
             AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
             var fx = GiveFxDeclaring("bOSC/v2m/Head/0/self");
-
-            try
-            {
-                Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.FxSchema }));
-            }
-            finally
-            {
-                Object.DestroyImmediate(fx);
-            }
-        }
-
-        [Test]
-        public void QuestFxParameters_BlockAPcUploadThroughAnOverrideController()
-        {
-            AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
-            var fx = GiveFxDeclaring("bOSC/v2m/Head/0/self");
-            var overrideController = new AnimatorOverrideController(fx);
-            avatar.GetComponent<VRCAvatarDescriptor>().baseAnimationLayers[0].animatorController = overrideController;
-
-            try
-            {
-                Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.FxSchema }));
-            }
-            finally
-            {
-                Object.DestroyImmediate(overrideController);
-                Object.DestroyImmediate(fx);
-            }
-        }
-
-        [Test]
-        public void PcFxParameters_BlockNeitherUpload()
-        {
-            AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
-            var fx = GiveFxDeclaring("bOSC/v2/Head/0/self");
 
             try
             {

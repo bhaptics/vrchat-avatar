@@ -101,7 +101,7 @@ namespace bHaptics.VRChatAvatar
             buildTool = Platforms.GetBuildTool(setup, plan);
             ShowSetupMessages();
             ShowPlatform();
-            ShowUploadProblems(plan);
+            ShowUploadProblems();
             ShowLegacy(plan);
             SyncRows();
             ShowAddDevice();
@@ -386,29 +386,24 @@ namespace bHaptics.VRChatAvatar
             }
 
             mismatch.messageType = HelpBoxMessageType.Error;
-            mismatch.text = $"{setFor} Switch them before you upload.";
+            mismatch.text = $"{setFor} Uploads are blocked until you switch them.";
         }
 
         /// Show what blocks the upload, one line each, as the build callback would report it; a set mismatch is left to
         /// its own message and its switch, or, under NDMF, to the build.
-        private void ShowUploadProblems(IndicatorPlan plan)
+        private void ShowUploadProblems()
         {
             var isMobile = Platforms.IsBuildTargetMobile();
             List<UploadChecks.Problem> problems;
             if (buildTool != null)
             {
-                // The build rebuilds the FX for the build target wherever Apply could edit it, even when it leaves
-                // the indicators out.
-                var rebuildsFx = !plan.fxUneditable;
-                problems = UploadChecks.GetProblemsAfterSelecting(setup, isMobile)
-                    .Where(problem => !(rebuildsFx && problem.kind == UploadChecks.ProblemKind.FxSchema))
-                    .ToList();
+                problems = UploadChecks.GetProblemsAfterSelecting(setup, isMobile);
             }
             else
             {
                 var mismatch = Platforms.HasMismatch(setup);
                 problems = UploadChecks.GetProblems(setup.transform, isMobile)
-                    .Where(problem => !(mismatch && problem.kind == UploadChecks.ProblemKind.WrongSchema))
+                    .Where(problem => !(mismatch && problem.kind == UploadChecks.ProblemKind.QuestSchema))
                     .ToList();
             }
 

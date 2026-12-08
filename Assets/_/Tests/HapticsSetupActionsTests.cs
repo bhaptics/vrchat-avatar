@@ -458,7 +458,7 @@ namespace bHaptics.VRChatAvatar.Tests
             SelectQuestSet(device);
 
             Assert.That(UploadChecks.GetProblems(avatar.transform, false).Select(problem => problem.kind),
-                Is.EqualTo(new[] { UploadChecks.ProblemKind.WrongSchema }), "The scene uploads the Quest set.");
+                Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }), "The scene uploads the Quest set.");
             Assert.That(UploadChecks.GetProblemsAfterSelecting(setup, false), Is.Empty);
         }
 
@@ -473,8 +473,8 @@ namespace bHaptics.VRChatAvatar.Tests
 
             var problems = UploadChecks.GetProblemsAfterSelecting(setup, false);
 
-            // The selected PC set and the stray Quest receiver would upload together; the message names the stray.
-            Assert.That(problems.Select(problem => problem.kind), Is.EqualTo(new[] { UploadChecks.ProblemKind.Mixed }));
+            // The stray Quest receiver would upload with the selected PC set; the message names the stray.
+            Assert.That(problems.Select(problem => problem.kind), Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }));
             Assert.That(problems[0].message, Does.Contain("Stray"));
         }
 
