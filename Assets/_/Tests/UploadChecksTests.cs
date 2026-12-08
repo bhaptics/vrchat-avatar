@@ -35,7 +35,7 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void PcReceivers_BlockNeitherUpload()
+        public void V2Receivers_BlockNeitherUpload()
         {
             AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
 

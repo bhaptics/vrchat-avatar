@@ -71,7 +71,7 @@ namespace bHaptics.VRChatAvatar
 
             this.Q<Toggle>("show-mesh").SetValueWithoutNotify(device.showMesh);
             // A definition without meshes has nothing to show.
-            Show("show-mesh", !broken && Definition.pcMesh != null);
+            Show("show-mesh", !broken && Definition.mesh != null);
 
             var meshType = this.Q<DropdownField>("mesh-type");
             meshType.SetValueWithoutNotify(meshType.choices[(int)device.meshType]);
@@ -79,7 +79,7 @@ namespace bHaptics.VRChatAvatar
             Show("mesh-type", !broken && Definition.lowPolyMesh != null);
 
             this.Q<Toggle>("show-indicator").SetValueWithoutNotify(device.showIndicator);
-            Show("show-indicator", !broken && Definition.pcIndicatorModel != null);
+            Show("show-indicator", !broken && Definition.indicatorModel != null);
         }
 
         private void FillHeader(Action<bool> onToggle)
@@ -185,11 +185,11 @@ namespace bHaptics.VRChatAvatar
             meshType.RegisterValueChangedCallback(_ => HapticsSetupActions.SetMeshType(setup, Definition, (MeshType)meshType.index));
         }
 
-        /// The toggle's text, right of the box, counts the synced bits the indicator takes, one per PC node.
+        /// The toggle's text, right of the box, counts the synced bits the indicator takes, one per node.
         private void FillShowIndicator()
         {
             var toggle = this.Q<Toggle>("show-indicator");
-            toggle.text = $"{Definition.pc.Length} synced bits";
+            toggle.text = $"{Definition.nodes.Length} synced bits";
             toggle.RegisterValueChangedCallback(e => HapticsSetupActions.SetIndicatorShown(setup, Definition, e.newValue));
         }
 

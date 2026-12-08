@@ -19,7 +19,7 @@ namespace bHaptics.VRChatAvatar
         public static List<VRCContactReceiver> FindForeignReceivers(HapticsSetup setup)
         {
             var owned = setup.devices.Where(setup.IsOnThisAvatar)
-                .SelectMany(d => d.pcParts.Concat(d.questParts).Append(d.pc).Append(d.quest).Where(o => o != null).Select(o => o.transform).Append(d.deviceRoot))
+                .SelectMany(d => d.parts.Concat(d.questParts).Append(d.receiverSet).Append(d.quest).Where(o => o != null).Select(o => o.transform).Append(d.deviceRoot))
                 .Where(root => root != null)
                 .ToList();
             return setup.GetComponentsInChildren<VRCContactReceiver>(true)

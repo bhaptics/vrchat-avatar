@@ -99,13 +99,13 @@ namespace bHaptics.VRChatAvatar
             // Only our sets go, wherever the user moved them; anything else under the Offset stays.
             DestroySetsAndParts(device);
 
-            // CreateReceiverSets writes device.pc, device.quest and the parts, so record setup first.
+            // CreateReceiverSets writes device.receiverSet, device.quest and the parts, so record setup first.
             Undo.RecordObject(setup, undoName);
             DeviceBuilder.CreateReceiverSets(setup.transform, device);
             DeviceBuilder.AddMeshes(device);
             DeviceBuilder.AddIndicator(device);
 
-            Undo.RegisterCreatedObjectUndo(device.pc, undoName);
+            Undo.RegisterCreatedObjectUndo(device.receiverSet, undoName);
             RegisterCreatedParts(device, undoName);
             PrefabUtility.RecordPrefabInstancePropertyModifications(setup);
 
@@ -113,8 +113,8 @@ namespace bHaptics.VRChatAvatar
             return true;
         }
 
-        /// Delete the Quest set, parts and mesh an earlier version made for each device, and turn its PC receivers
-        /// on, as a newly added device's are; edits to the PC set stay. Returns how many devices changed.
+        /// Delete the Quest set, parts and mesh an earlier version made for each device, and turn its receivers
+        /// on, as a newly added device's are; edits to its receiver set stay. Returns how many devices changed.
         public static int RemoveQuestSets(HapticsSetup setup)
         {
             if (!IsEditable(setup))
@@ -145,8 +145,8 @@ namespace bHaptics.VRChatAvatar
                 }
 
                 // One RecordObjects call for all targets: see the class comment.
-                var kept = new List<GameObject> { device.pc };
-                kept.AddRange(device.pcParts);
+                var kept = new List<GameObject> { device.receiverSet };
+                kept.AddRange(device.parts);
                 kept.RemoveAll(target => target == null);
                 Undo.RecordObjects(kept.ToArray(), undoName);
                 foreach (var target in kept)
@@ -180,9 +180,9 @@ namespace bHaptics.VRChatAvatar
             var undoName = $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Mesh";
             // One RecordObjects call for all targets: see the class comment.
             var targets = new List<Object> { setup };
-            if (device.pcMeshObject != null)
+            if (device.meshObject != null)
             {
-                targets.Add(device.pcMeshObject);
+                targets.Add(device.meshObject);
             }
 
             if (device.questMeshObject != null)
@@ -221,10 +221,10 @@ namespace bHaptics.VRChatAvatar
             var undoName = $"Set bHaptics {definition.displayName} Mesh Type";
             // One RecordObjects call for all targets: see the class comment.
             var targets = new List<Object> { setup };
-            if (device.pcMeshObject != null)
+            if (device.meshObject != null)
             {
-                targets.Add(device.pcMeshObject.GetComponent<MeshFilter>());
-                targets.Add(device.pcMeshObject.GetComponent<MeshRenderer>());
+                targets.Add(device.meshObject.GetComponent<MeshFilter>());
+                targets.Add(device.meshObject.GetComponent<MeshRenderer>());
             }
 
             Undo.RecordObjects(targets.ToArray(), undoName);
@@ -251,9 +251,9 @@ namespace bHaptics.VRChatAvatar
             var undoName = $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Indicator";
             // One RecordObjects call for all targets: see the class comment.
             var targets = new List<Object> { setup };
-            if (device.pcIndicatorObject != null)
+            if (device.indicatorObject != null)
             {
-                targets.Add(device.pcIndicatorObject);
+                targets.Add(device.indicatorObject);
             }
 
             Undo.RecordObjects(targets.ToArray(), undoName);
@@ -303,9 +303,9 @@ namespace bHaptics.VRChatAvatar
         private static GameObject[] GetExistingSets(HapticDevice device)
         {
             var sets = new List<GameObject>();
-            if (device.pc != null)
+            if (device.receiverSet != null)
             {
-                sets.Add(device.pc);
+                sets.Add(device.receiverSet);
             }
 
             if (device.quest != null)
@@ -313,7 +313,7 @@ namespace bHaptics.VRChatAvatar
                 sets.Add(device.quest);
             }
 
-            sets.AddRange(device.pcParts.FindAll(part => part != null));
+            sets.AddRange(device.parts.FindAll(part => part != null));
             sets.AddRange(device.questParts.FindAll(part => part != null));
             return sets.ToArray();
         }
@@ -346,7 +346,7 @@ namespace bHaptics.VRChatAvatar
 
         private static void RegisterCreatedParts(HapticDevice device, string undoName)
         {
-            foreach (var part in device.pcParts.Concat(device.questParts))
+            foreach (var part in device.parts.Concat(device.questParts))
             {
                 Undo.RegisterCreatedObjectUndo(part, undoName);
             }

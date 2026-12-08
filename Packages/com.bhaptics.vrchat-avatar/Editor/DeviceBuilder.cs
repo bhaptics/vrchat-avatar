@@ -42,9 +42,9 @@ namespace bHaptics.VRChatAvatar
         /// No Quest set: v2 serves every platform. A device keeps the one an earlier version made until it's reset.
         public static void CreateReceiverSets(Transform avatarRoot, HapticDevice device)
         {
-            device.pcParts.Clear();
+            device.parts.Clear();
             device.questParts.Clear();
-            device.pc = CreateReceiverSet("PC", avatarRoot, device, device.definition.pc, device.pcParts);
+            device.receiverSet = CreateReceiverSet("Receivers", avatarRoot, device, device.definition.nodes, device.parts);
             device.quest = null;
             device.questMeshObject = null;
         }
@@ -52,7 +52,7 @@ namespace bHaptics.VRChatAvatar
         /// The mesh goes inside the set, so it follows its active state and EditorOnly tag.
         public static void AddMeshes(HapticDevice device)
         {
-            device.pcMeshObject = AddMesh(device.pc, device.definition.pcMesh, device.definition.pcMaterial);
+            device.meshObject = AddMesh(device.receiverSet, device.definition.mesh, device.definition.material);
             ApplyMeshType(device);
             ApplyShowMesh(device);
         }
@@ -61,35 +61,35 @@ namespace bHaptics.VRChatAvatar
         /// A definition without a low-poly mesh keeps its only one.
         public static void ApplyMeshType(HapticDevice device)
         {
-            if (device.pcMeshObject == null)
+            if (device.meshObject == null)
             {
                 return;
             }
 
             var definition = device.definition;
             var lowPoly = device.meshType == MeshType.LowPoly && definition.lowPolyMesh != null;
-            device.pcMeshObject.GetComponent<MeshFilter>().sharedMesh = lowPoly ? definition.lowPolyMesh : definition.pcMesh;
-            device.pcMeshObject.GetComponent<MeshRenderer>().sharedMaterial = lowPoly ? definition.lowPolyMaterial : definition.pcMaterial;
+            device.meshObject.GetComponent<MeshFilter>().sharedMesh = lowPoly ? definition.lowPolyMesh : definition.mesh;
+            device.meshObject.GetComponent<MeshRenderer>().sharedMaterial = lowPoly ? definition.lowPolyMaterial : definition.material;
         }
 
         /// Hidden meshes are inactive and EditorOnly, so they never upload.
         public static void ApplyShowMesh(HapticDevice device)
         {
-            Platforms.SetUploaded(device.pcMeshObject, device.showMesh);
+            Platforms.SetUploaded(device.meshObject, device.showMesh);
             Platforms.SetUploaded(device.questMeshObject, device.showMesh);
         }
 
-        /// The indicator goes inside the PC set, for the same reason as the meshes.
+        /// The indicator goes inside the receiver set, for the same reason as the meshes.
         public static void AddIndicator(HapticDevice device)
         {
-            device.pcIndicatorObject = CreateIndicator(device.pc, device.definition.pcIndicatorModel, device.definition.pcIndicatorMaterial);
+            device.indicatorObject = CreateIndicator(device.receiverSet, device.definition.indicatorModel, device.definition.indicatorMaterial);
             ApplyShowIndicator(device);
         }
 
         /// A hidden indicator is inactive and EditorOnly, like a hidden mesh.
         public static void ApplyShowIndicator(HapticDevice device)
         {
-            Platforms.SetUploaded(device.pcIndicatorObject, device.showIndicator);
+            Platforms.SetUploaded(device.indicatorObject, device.showIndicator);
         }
 
         private static Transform CreateChild(string name, Transform parent)

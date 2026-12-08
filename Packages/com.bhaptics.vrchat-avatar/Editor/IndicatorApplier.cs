@@ -201,9 +201,9 @@ namespace bHaptics.VRChatAvatar
             foreach (var device in setup.devices)
             {
                 // A device of another avatar still points at the originals.
-                if (device.pcIndicatorObject != null && device.pcIndicatorObject.transform.IsChildOf(setup.transform))
+                if (device.indicatorObject != null && device.indicatorObject.transform.IsChildOf(setup.transform))
                 {
-                    Object.DestroyImmediate(device.pcIndicatorObject);
+                    Object.DestroyImmediate(device.indicatorObject);
                 }
             }
         }

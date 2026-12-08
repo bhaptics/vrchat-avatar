@@ -174,7 +174,7 @@ namespace bHaptics.VRChatAvatar
         /// bones: those fingertip nodes don't follow a finger.
         public static bool IsMissingFingers(HapticDevice device)
         {
-            return device.definition.kind == DeviceKind.Glove && device.pcParts.Count < LeftFingers.Length;
+            return device.definition.kind == DeviceKind.Glove && device.parts.Count < LeftFingers.Length;
         }
 
         /// Forearm axes: Y from the elbow to the wrist, Z the avatar's up turned square to it, where the back of the

@@ -90,7 +90,7 @@ namespace bHaptics.VRChatAvatar.Tests
         public void OnLightsTheBoneAtItsBindposeScale()
         {
             // A model whose bindposes aren't unit scale, and a bone a playing FX has scaled to 0.
-            var renderer = device.pcIndicatorObject.GetComponent<SkinnedMeshRenderer>();
+            var renderer = device.indicatorObject.GetComponent<SkinnedMeshRenderer>();
             var mesh = Object.Instantiate(renderer.sharedMesh);
             mesh.bindposes = mesh.bindposes.Select(p => Matrix4x4.Scale(Vector3.one * 0.5f) * p).ToArray();
             renderer.sharedMesh = mesh;
@@ -196,7 +196,7 @@ namespace bHaptics.VRChatAvatar.Tests
             var names = descriptor.expressionParameters.parameters.Select(p => p.name).ToArray();
             var assets = AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(first)).Length;
             // A renamed indicator moves its bone paths, so the layers are written again.
-            device.pcIndicatorObject.name = "Lights";
+            device.indicatorObject.name = "Lights";
 
             var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
 
@@ -255,7 +255,7 @@ namespace bHaptics.VRChatAvatar.Tests
         public void UndoAfterApplyingAgain_LeavesTheNewCopyWhole()
         {
             IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
-            device.pcIndicatorObject.name = "Lights";
+            device.indicatorObject.name = "Lights";
             Undo.IncrementCurrentGroup();
             IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));
             var second = IndicatorPlanner.FindFx(descriptor);
@@ -271,7 +271,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void WhenBlocked_ChangesNothing()
         {
-            Object.DestroyImmediate(device.pcIndicatorObject);
+            Object.DestroyImmediate(device.indicatorObject);
 
             LogAssert.Expect(LogType.Warning, new Regex("weren't applied"));
             var plan = IndicatorApplier.Apply(setup, IndicatorPlanner.Plan(setup));

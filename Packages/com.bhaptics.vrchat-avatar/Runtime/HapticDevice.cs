@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace bHaptics.VRChatAvatar
 {
@@ -17,15 +18,17 @@ namespace bHaptics.VRChatAvatar
         public DeviceDefinition definition;
         public Transform deviceRoot;
         public Transform offset;
-        public GameObject pc;
-        public GameObject quest;
-        public GameObject pcMeshObject;
-        public GameObject questMeshObject;
-        public GameObject pcIndicatorObject;
-        public List<GameObject> pcParts = new List<GameObject>();
-        public List<GameObject> questParts = new List<GameObject>();
+        [FormerlySerializedAs("pc")] public GameObject receiverSet;
+        [FormerlySerializedAs("pcMeshObject")] public GameObject meshObject;
+        [FormerlySerializedAs("pcIndicatorObject")] public GameObject indicatorObject;
+        [FormerlySerializedAs("pcParts")] public List<GameObject> parts = new List<GameObject>();
         public bool showMesh = true;
         public MeshType meshType;
         public bool showIndicator = true;
+
+        // What an earlier version made for Quest. Nothing sets these; Remove Quest Receivers and Reset clear them.
+        public GameObject quest;
+        public GameObject questMeshObject;
+        public List<GameObject> questParts = new List<GameObject>();
     }
 }

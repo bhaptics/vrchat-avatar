@@ -17,7 +17,7 @@ MonoBehaviour:
   kind: 4
   bone: 18
   position: {x: 0, y: 0, z: 0}
-  pc:
+  nodes:
   - name: Node 0
     position: {x: 0, y: 0, z: 0}
     rotation: {x: 0, y: 0, z: 0}
@@ -218,9 +218,9 @@ MonoBehaviour:
       - HandL
       - Head
       - Torso
-  pcMesh: {fileID: 0}
-  pcMaterial: {fileID: 0}
-  pcIndicatorModel: {fileID: 0}
-  pcIndicatorMaterial: {fileID: 0}
+  mesh: {fileID: 0}
+  material: {fileID: 0}
+  indicatorModel: {fileID: 0}
+  indicatorMaterial: {fileID: 0}
   lowPolyMesh: {fileID: 0}
   lowPolyMaterial: {fileID: 0}

@@ -55,7 +55,7 @@ namespace bHaptics.VRChatAvatar.Tests
             // VRChat's defaults: VRCEmote (Int) and two Floats.
             Assert.That(plan.bitsBefore, Is.EqualTo(24));
             Assert.That(plan.bitsAfter, Is.EqualTo(26));
-            Assert.That(plan.layers.Select(l => l.bonePath), Is.EqualTo(new[] { "bHaptics Test/Offset/PC/Indicator/Head_0", "bHaptics Test/Offset/PC/Indicator/Head_1" }));
+            Assert.That(plan.layers.Select(l => l.bonePath), Is.EqualTo(new[] { "bHaptics Test/Offset/Receivers/Indicator/Head_0", "bHaptics Test/Offset/Receivers/Indicator/Head_1" }));
             Assert.That(plan.copiesDefaultMenu, Is.True);
             Assert.That(plan.blockers, Is.Empty);
         }
@@ -75,7 +75,7 @@ namespace bHaptics.VRChatAvatar.Tests
         public void RenamedIndicator_ReplacesItsLayers()
         {
             GiveAppliedFxAndParameters();
-            device.pcIndicatorObject.name = "Lights";
+            device.indicatorObject.name = "Lights";
 
             var plan = IndicatorPlanner.Plan(setup);
 
@@ -131,7 +131,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void MissingIndicator_Blocks()
         {
-            Object.DestroyImmediate(device.pcIndicatorObject);
+            Object.DestroyImmediate(device.indicatorObject);
 
             var plan = IndicatorPlanner.Plan(setup);
 
@@ -199,7 +199,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void BoolsOnly_DeclaresTheBoolsWithoutTheIndicator()
         {
-            Object.DestroyImmediate(device.pcIndicatorObject);
+            Object.DestroyImmediate(device.indicatorObject);
 
             var plan = IndicatorPlanner.PlanBoolsOnly(setup);
 
@@ -402,7 +402,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void AnIndicatorWithoutItsMeshOrBindposes_IsMissing()
         {
-            var renderer = device.pcIndicatorObject.GetComponent<SkinnedMeshRenderer>();
+            var renderer = device.indicatorObject.GetComponent<SkinnedMeshRenderer>();
             var mesh = Object.Instantiate(renderer.sharedMesh);
             mesh.bindposes = mesh.bindposes.Take(1).ToArray();
             try
@@ -424,7 +424,7 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             GiveAppliedFxAndParameters();
             // In Play Mode the Off clips scale the bones to 0.
-            foreach (var bone in device.pcIndicatorObject.GetComponent<SkinnedMeshRenderer>().bones)
+            foreach (var bone in device.indicatorObject.GetComponent<SkinnedMeshRenderer>().bones)
             {
                 bone.localScale = Vector3.zero;
             }

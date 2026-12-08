@@ -142,7 +142,7 @@ namespace bHaptics.VRChatAvatar.Tests
 
             AvatarProcessor.ProcessAvatar(avatar);
 
-            Assert.That(device.pcIndicatorObject == null, Is.True);
+            Assert.That(device.indicatorObject == null, Is.True);
             Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name), Has.None.StartWith("bHaptics/"));
             var fx = IndicatorPlanner.FindFx(descriptor);
             Assert.That(fx == null || fx.layers.All(l => !l.name.StartsWith("bHaptics/")), Is.True);
@@ -180,7 +180,7 @@ namespace bHaptics.VRChatAvatar.Tests
         public void ProcessAvatar_WhenOnlyTheLayersCantBeWritten_StillDeclaresTheBools()
         {
             var device = AddDevice(definition);
-            Object.DestroyImmediate(device.pcIndicatorObject);
+            Object.DestroyImmediate(device.indicatorObject);
             LogAssert.Expect(LogType.Warning, new Regex("Indicators were left out of the upload"));
 
             AvatarProcessor.ProcessAvatar(avatar);
@@ -234,7 +234,7 @@ namespace bHaptics.VRChatAvatar.Tests
             var fx = IndicatorPlanner.FindFx(descriptor);
             Assert.That(fx.layers.Select(l => l.name).Where(n => n.StartsWith("bHaptics/")), Is.EqualTo(new[] { "bHaptics/Head/1" }));
             Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name).Where(n => n.StartsWith("bHaptics/")), Is.EqualTo(new[] { "bHaptics/Head/1" }));
-            Assert.That(shown.pcIndicatorObject != null, Is.True);
+            Assert.That(shown.indicatorObject != null, Is.True);
         }
 
         [Test]
@@ -261,7 +261,7 @@ namespace bHaptics.VRChatAvatar.Tests
             var layers = IndicatorPlanner.FindFx(descriptor).layers.Select(l => l.name).ToList();
             Assert.That(layers, Does.Contain("Theirs"));
             Assert.That(layers, Has.None.StartWith("bHaptics/"));
-            Assert.That(device.pcIndicatorObject == null, Is.True, "An indicator without its layer would show lit.");
+            Assert.That(device.indicatorObject == null, Is.True, "An indicator without its layer would show lit.");
             Assert.That(descriptor.expressionParameters.parameters.Select(p => p.name), Does.Contain(Bool));
         }
 
@@ -390,9 +390,9 @@ namespace bHaptics.VRChatAvatar.Tests
             var created = ScriptableObject.CreateInstance<DeviceDefinition>();
             created.displayName = $"Test {number}";
             created.bone = HumanBodyBones.Head;
-            created.pc = new[] { CreateNode($"bOSC/v2/Head/{number}") };
+            created.nodes = new[] { CreateNode($"bOSC/v2/Head/{number}") };
             // Head_0 to Head_3 are the shipped Head indicator's bones.
-            created.pcIndicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
+            created.indicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
             return created;
         }
 

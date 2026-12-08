@@ -55,14 +55,14 @@ namespace bHaptics.VRChatAvatar
             return target is BuildTarget.Android or BuildTarget.iOS;
         }
 
-        /// Returns true when device still has the Quest set, parts or mesh an earlier version made, or its PC set
+        /// Returns true when device still has the Quest set, parts or mesh an earlier version made, or its receiver set
         /// or parts are still off as that version left them for Quest. Remove Quest Receivers fixes it.
         public static bool HasQuestLeftovers(HapticDevice device)
         {
             return device.quest != null || device.questMeshObject != null
                 || device.questParts.Exists(part => part != null)
-                || (device.pc != null && !IsUploaded(device.pc))
-                || device.pcParts.Exists(part => part != null && !IsUploaded(part));
+                || (device.receiverSet != null && !IsUploaded(device.receiverSet))
+                || device.parts.Exists(part => part != null && !IsUploaded(part));
         }
 
         /// Returns true when some device of setup has Quest leftovers. Another avatar's objects are left out.

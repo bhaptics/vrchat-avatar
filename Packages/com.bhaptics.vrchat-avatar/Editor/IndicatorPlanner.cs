@@ -101,10 +101,10 @@ namespace bHaptics.VRChatAvatar
                     continue;
                 }
 
-                // Without layers only the Bools are declared, and they come from the definition, not the PC indicator.
+                // Without layers only the Bools are declared, and they come from the definition, not the indicator object.
                 if (boolsOnly)
                 {
-                    bools.AddRange(device.definition.pc.Select(Indicators.GetParameterName));
+                    bools.AddRange(device.definition.nodes.Select(Indicators.GetParameterName));
                     continue;
                 }
 
@@ -168,7 +168,7 @@ namespace bHaptics.VRChatAvatar
 
         private static bool HasIndicator(HapticsSetup setup, HapticDevice device)
         {
-            return device.definition != null && device.definition.pcIndicatorModel != null && device.showIndicator
+            return device.definition != null && device.definition.indicatorModel != null && device.showIndicator
                 && setup.IsOnThisAvatar(device) && Uploads(setup, device);
         }
 
@@ -180,7 +180,7 @@ namespace bHaptics.VRChatAvatar
                 return Enumerable.Empty<string>();
             }
 
-            return setup.devices.Where(device => HasIndicator(setup, device)).SelectMany(device => device.definition.pc.Select(Indicators.GetParameterName));
+            return setup.devices.Where(device => HasIndicator(setup, device)).SelectMany(device => device.definition.nodes.Select(Indicators.GetParameterName));
         }
 
         /// Returns false for a device whose root is gone or under an EditorOnly tag. It doesn't upload, so it gets no
@@ -190,12 +190,12 @@ namespace bHaptics.VRChatAvatar
             return device.deviceRoot != null && !UploadChecks.IsEditorOnly(device.deviceRoot, setup.transform);
         }
 
-        /// Get a layer per PC node of device, its bone matched through the model's bone order. Returns null when the
+        /// Get a layer per node of device, its bone matched through the model's bone order. Returns null when the
         /// scene indicator doesn't match the model.
         private static List<IndicatorLayer> GetLayers(Transform avatarRoot, HapticDevice device)
         {
-            var renderer = device.pcIndicatorObject != null ? device.pcIndicatorObject.GetComponent<SkinnedMeshRenderer>() : null;
-            var modelBones = device.definition.pcIndicatorModel.GetComponentInChildren<SkinnedMeshRenderer>(true).bones.Select(b => b.name).ToList();
+            var renderer = device.indicatorObject != null ? device.indicatorObject.GetComponent<SkinnedMeshRenderer>() : null;
+            var modelBones = device.definition.indicatorModel.GetComponentInChildren<SkinnedMeshRenderer>(true).bones.Select(b => b.name).ToList();
             if (renderer == null || renderer.sharedMesh == null || renderer.bones.Length != modelBones.Count)
             {
                 return null;
@@ -205,7 +205,7 @@ namespace bHaptics.VRChatAvatar
             // there, since a playing FX may have scaled the bones since.
             var bindposes = renderer.sharedMesh.bindposes;
             var layers = new List<IndicatorLayer>();
-            foreach (var node in device.definition.pc)
+            foreach (var node in device.definition.nodes)
             {
                 var index = modelBones.IndexOf(Indicators.GetBoneName(node));
                 var bone = index >= 0 ? renderer.bones[index] : null;

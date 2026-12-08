@@ -126,7 +126,7 @@ namespace bHaptics.VRChatAvatar.Tests
 
             Assert.That(new VRCFuryBuildCallback().OnPreprocessAvatar(avatar), Is.True, "The upload goes ahead without them.");
 
-            Assert.That(device.pcIndicatorObject == null, Is.True);
+            Assert.That(device.indicatorObject == null, Is.True);
             Assert.That(FindFullController(), Is.Null);
         }
 
@@ -180,9 +180,9 @@ namespace bHaptics.VRChatAvatar.Tests
             var created = ScriptableObject.CreateInstance<DeviceDefinition>();
             created.displayName = "Test";
             created.bone = HumanBodyBones.Head;
-            created.pc = new[] { CreateNode("bOSC/v2/Head/0") };
+            created.nodes = new[] { CreateNode("bOSC/v2/Head/0") };
             // Head_0 to Head_3 are the shipped Head indicator's bones.
-            created.pcIndicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
+            created.indicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
             return created;
         }
 

@@ -17,7 +17,7 @@ MonoBehaviour:
   kind: 0
   bone: 10
   position: {x: 0, y: 0.014999999, z: 0.055}
-  pc:
+  nodes:
   - name: Node 0
     position: {x: -0.05, y: 0.015000001, z: -0.02}
     rotation: {x: 0, y: 0, z: 0}
@@ -110,10 +110,10 @@ MonoBehaviour:
       - Finger
       - Foot
       - Hand
-  pcMesh: {fileID: -8901089183655706952, guid: 45bfec7a52ab3454a9faf13a1e790127, type: 3}
-  pcMaterial: {fileID: 2100000, guid: 24204328f8cda37499b1b6daa640f4d2, type: 2}
-  pcIndicatorModel: {fileID: 3307802407565453216, guid: d726028a965ed4249b5fa9de2eba9074,
+  mesh: {fileID: -8901089183655706952, guid: 45bfec7a52ab3454a9faf13a1e790127, type: 3}
+  material: {fileID: 2100000, guid: 24204328f8cda37499b1b6daa640f4d2, type: 2}
+  indicatorModel: {fileID: 3307802407565453216, guid: d726028a965ed4249b5fa9de2eba9074,
     type: 3}
-  pcIndicatorMaterial: {fileID: 2100000, guid: 24a5b6c723e3f4d4a91844078043b8c6, type: 2}
+  indicatorMaterial: {fileID: 2100000, guid: 24a5b6c723e3f4d4a91844078043b8c6, type: 2}
   lowPolyMesh: {fileID: 0}
   lowPolyMaterial: {fileID: 0}
