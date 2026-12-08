@@ -24,7 +24,7 @@ namespace bHaptics.VRChatAvatar.Tests
         private VRCAvatarDescriptor descriptor;
         private HapticsSetup setup;
         private DeviceDefinition definition;
-        private Func<bool> buildSelectsSets;
+        private Func<bool> ndmfBuilds;
 
         [SetUp]
         public void SetUp()
@@ -34,14 +34,14 @@ namespace bHaptics.VRChatAvatar.Tests
             setup = avatar.AddComponent<HapticsSetup>();
             definition = CreateDefinition();
             // NDMF's Apply on Build comes first when it's on; these tests are the avatar without it.
-            buildSelectsSets = Platforms.BuildSelectsSets;
-            Platforms.BuildSelectsSets = null;
+            ndmfBuilds = Platforms.NdmfBuilds;
+            Platforms.NdmfBuilds = null;
         }
 
         [TearDown]
         public void TearDown()
         {
-            Platforms.BuildSelectsSets = buildSelectsSets;
+            Platforms.NdmfBuilds = ndmfBuilds;
             Object.DestroyImmediate(avatar);
             Object.DestroyImmediate(definition);
         }
@@ -83,18 +83,6 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void OnPreprocessAvatar_SelectsThePcSet()
-        {
-            var device = AddDevice();
-            SelectQuestSet(device);
-            AddVRCFuryComponent();
-
-            Assert.That(new VRCFuryBuildCallback().OnPreprocessAvatar(avatar), Is.True);
-
-            Assert.That(Platforms.UploadsPcSet(device), Is.True);
-        }
-
-        [Test]
         public void OnPreprocessAvatar_HandsVRCFuryTheIndicators()
         {
             AddDevice();
@@ -120,12 +108,10 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void OnPreprocessAvatar_WithoutAVRCFuryComponent_ChangesNothing()
         {
-            var device = AddDevice();
-            SelectQuestSet(device);
+            AddDevice();
 
             new VRCFuryBuildCallback().OnPreprocessAvatar(avatar);
 
-            Assert.That(Platforms.UploadsPcSet(device), Is.False);
             Assert.That(FindFullController(), Is.Null);
         }
 
@@ -154,21 +140,6 @@ namespace bHaptics.VRChatAvatar.Tests
             var device = DeviceBuilder.CreateDevice(avatar.transform, definition);
             setup.devices.Add(device);
             return device;
-        }
-
-        /// Give device a Quest set as an earlier version made it, if it has none, and make it the one that uploads.
-        private static void SelectQuestSet(HapticDevice device)
-        {
-            if (device.quest == null)
-            {
-                device.quest = new GameObject("Quest");
-                device.quest.transform.SetParent(device.offset, false);
-            }
-
-            Platforms.SetUploaded(device.pc, false);
-            Platforms.SetUploaded(device.quest, true);
-            device.pcParts.ForEach(part => Platforms.SetUploaded(part, false));
-            device.questParts.ForEach(part => Platforms.SetUploaded(part, true));
         }
 
         /// Add a VRCFury Toggle on a child through VRCFury's public API, as an outfit would carry. Returns the child.

@@ -5,24 +5,18 @@ using VRC.SDK3.Avatars.Components;
 
 namespace bHaptics.VRChatAvatar
 {
-    /// The build target's platform, the tool that does the build's work, and which of a device's receiver sets uploads.
+    /// The build target's platform, the tool that does the build's work, and what an earlier version's Quest sets left.
     public static class Platforms
     {
-        /// Set by the NDMF assembly on load: returns true when NDMF runs at upload, and with it the pass that selects the sets.
-        internal static Func<bool> BuildSelectsSets;
+        /// Set by the NDMF assembly on load: returns true when NDMF runs at upload, and with it the passes that add the indicators.
+        internal static Func<bool> NdmfBuilds;
 
         /// Raised by the NDMF assembly when NDMF's settings change, so the inspector shows what the build will do.
-        internal static event Action BuildSelectsSetsChanged;
+        internal static event Action NdmfBuildsChanged;
 
-        internal static void NotifyBuildSelectsSetsChanged()
+        internal static void NotifyNdmfBuildsChanged()
         {
-            BuildSelectsSetsChanged?.Invoke();
-        }
-
-        /// Returns true when the build itself makes every device upload the build target's set, so a mismatch doesn't block it.
-        internal static bool SelectsSetsInBuild()
-        {
-            return BuildSelectsSets != null && BuildSelectsSets();
+            NdmfBuildsChanged?.Invoke();
         }
 
         internal const string Ndmf = "NDMF";
@@ -32,11 +26,11 @@ namespace bHaptics.VRChatAvatar
         /// before it can hand it the indicators.
         internal static Func<Transform, bool> VRCFuryBuilds;
 
-        /// Returns the tool with which the upload selects setup's receiver sets and adds its indicators, NDMF or
-        /// VRCFury; null when Switch Receivers and Apply do. VRCFury only adds, so it takes slots holding none of ours.
+        /// Returns the tool with which the upload adds setup's indicators, NDMF or VRCFury; null when Apply does.
+        /// VRCFury only adds, so it takes slots holding none of ours.
         internal static string GetBuildTool(HapticsSetup setup, IndicatorPlan plan)
         {
-            if (SelectsSetsInBuild())
+            if (NdmfBuilds != null && NdmfBuilds())
             {
                 return Ndmf;
             }
@@ -61,42 +55,27 @@ namespace bHaptics.VRChatAvatar
             return target is BuildTarget.Android or BuildTarget.iOS;
         }
 
-        /// Make the PC set (v2) the one that uploads, on every platform, and keep
-        /// the Quest set (v2m) inactive and EditorOnly so it never does.
-        internal static void SelectUploadedSet(HapticDevice device)
+        /// Returns true when device still has the Quest set, parts or mesh an earlier version made, or its PC set
+        /// or parts are still off as that version left them for Quest. Remove Quest Receivers fixes it.
+        public static bool HasQuestLeftovers(HapticDevice device)
         {
-            SetUploaded(device.pc, true);
-            SetUploaded(device.quest, false);
-            device.pcParts.ForEach(part => SetUploaded(part, true));
-            device.questParts.ForEach(part => SetUploaded(part, false));
+            return device.quest != null || device.questMeshObject != null
+                || device.questParts.Exists(part => part != null)
+                || (device.pc != null && !IsUploaded(device.pc))
+                || device.pcParts.Exists(part => part != null && !IsUploaded(part));
         }
 
-        /// SelectUploadedSet for every device of setup, recorded nowhere, for a build's copy of the avatar.
-        /// Another avatar's objects are left out: a copy's references to them still point at the originals.
-        internal static void SelectUploadedSets(HapticsSetup setup)
+        /// Returns true when some device of setup has Quest leftovers. Another avatar's objects are left out.
+        public static bool HasQuestLeftovers(HapticsSetup setup)
         {
-            foreach (var device in setup.devices)
-            {
-                if (setup.IsOnThisAvatar(device))
-                {
-                    SelectUploadedSet(device);
-                }
-            }
+            return setup.devices.Exists(device => setup.IsOnThisAvatar(device) && HasQuestLeftovers(device));
         }
 
-        /// Returns true when device's existing PC set and parts upload and its Quest ones don't.
-        public static bool UploadsPcSet(HapticDevice device)
+        /// Returns true when some device of setup has its Quest set or a Quest part on, which blocks the upload.
+        public static bool UploadsQuestSet(HapticsSetup setup)
         {
-            return Matches(device.pc, true) && Matches(device.quest, false)
-                && device.pcParts.TrueForAll(part => Matches(part, true))
-                && device.questParts.TrueForAll(part => Matches(part, false));
-        }
-
-        /// Returns true when some device of setup uploads its Quest set, as one set up for Quest before v2 served
-        /// every platform does; Switch Receivers fixes it. Another avatar's objects are left out.
-        public static bool HasMismatch(HapticsSetup setup)
-        {
-            return setup.devices.Exists(device => setup.IsOnThisAvatar(device) && !UploadsPcSet(device));
+            return setup.devices.Exists(device => setup.IsOnThisAvatar(device)
+                && ((device.quest != null && IsUploaded(device.quest)) || device.questParts.Exists(part => part != null && IsUploaded(part))));
         }
 
         /// Activate target and clear its tag, or deactivate it and tag it EditorOnly so it never uploads.
@@ -110,17 +89,6 @@ namespace bHaptics.VRChatAvatar
 
             target.SetActive(uploaded);
             target.tag = uploaded ? "Untagged" : "EditorOnly";
-        }
-
-        /// Returns true when set is missing, or uploads exactly when it should.
-        private static bool Matches(GameObject set, bool shouldUpload)
-        {
-            if (set == null)
-            {
-                return true;
-            }
-
-            return IsUploaded(set) == shouldUpload;
         }
 
         /// The set's own state only; UploadChecks.IsUploaded also looks at its parents.

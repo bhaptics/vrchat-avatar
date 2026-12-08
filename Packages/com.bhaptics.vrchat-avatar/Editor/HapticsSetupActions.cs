@@ -113,39 +113,59 @@ namespace bHaptics.VRChatAvatar
             return true;
         }
 
-        /// Make every device upload its PC receiver set, as a newly added one does.
-        /// Returns how many devices changed.
-        public static int SwitchReceiverSets(HapticsSetup setup)
+        /// Delete the Quest set, parts and mesh an earlier version made for each device, and turn its PC receivers
+        /// on, as a newly added device's are; edits to the PC set stay. Returns how many devices changed.
+        public static int RemoveQuestSets(HapticsSetup setup)
         {
             if (!IsEditable(setup))
             {
                 return 0;
             }
 
-            var undoName = "Switch bHaptics Receivers";
-            var switched = 0;
+            var undoName = "Remove bHaptics Quest Receivers";
+            Undo.SetCurrentGroupName(undoName);
+            var removed = 0;
             foreach (var device in setup.devices)
             {
                 // Another avatar's objects stay.
-                if (Platforms.UploadsPcSet(device) || !setup.IsOnThisAvatar(device))
+                if (!Platforms.HasQuestLeftovers(device) || !setup.IsOnThisAvatar(device))
                 {
                     continue;
                 }
 
-                // One RecordObjects call for all targets: see the class comment.
-                var sets = GetExistingSets(device);
-                Undo.RecordObjects(sets, undoName);
-                Platforms.SelectUploadedSet(device);
-                foreach (var set in sets)
+                var quest = new List<GameObject> { device.quest, device.questMeshObject };
+                quest.AddRange(device.questParts);
+                foreach (var target in quest)
                 {
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(set);
+                    // The mesh sits in the set, so it went with it unless the user moved it.
+                    if (target != null)
+                    {
+                        Undo.DestroyObjectImmediate(target);
+                    }
                 }
 
-                switched++;
+                // One RecordObjects call for all targets: see the class comment.
+                var kept = new List<GameObject> { device.pc };
+                kept.AddRange(device.pcParts);
+                kept.RemoveAll(target => target == null);
+                Undo.RecordObjects(kept.ToArray(), undoName);
+                foreach (var target in kept)
+                {
+                    Platforms.SetUploaded(target, true);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(target);
+                }
+
+                Undo.RecordObject(setup, undoName);
+                device.quest = null;
+                device.questMeshObject = null;
+                device.questParts.Clear();
+                PrefabUtility.RecordPrefabInstancePropertyModifications(setup);
+
+                removed++;
             }
 
-            Debug.Log($"[bHaptics] Switched {switched} devices to the PC receivers.", setup);
-            return switched;
+            Debug.Log($"[bHaptics] Removed the Quest receivers of {removed} devices.", setup);
+            return removed;
         }
 
         /// Show or hide the device's meshes, recorded for Undo. Returns false when setup doesn't have the device.

@@ -10,8 +10,8 @@ using VRC.SDKBase.Editor.BuildPipeline;
 
 namespace bHaptics.VRChatAvatar
 {
-    /// Does to the avatar being built what Switch Receivers and Apply Indicators do, on an avatar VRCFury builds: it
-    /// selects the receiver sets, and hands the indicators to VRCFury as a Full Controller to merge. Saves nothing.
+    /// Does to the avatar being built what Apply Indicators does, on an avatar VRCFury builds: it hands the
+    /// indicators to VRCFury as a Full Controller to merge. Saves nothing.
     /// This assembly compiles only with VRCFury installed.
     internal class VRCFuryBuildCallback : IVRCSDKPreprocessAvatarCallback
     {
@@ -56,7 +56,6 @@ namespace bHaptics.VRChatAvatar
                 return true;
             }
 
-            Platforms.SelectUploadedSets(setup);
             if (plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
             {
                 plan.blockers.Add(IndicatorApplier.AacMissing);

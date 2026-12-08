@@ -55,22 +55,6 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void ProcessAvatar_KeepsOnlyThePcSet()
-        {
-            var device = DeviceBuilder.CreateDevice(avatar.transform, definition);
-            setup.devices.Add(device);
-            SelectQuestSet(device);
-
-            AvatarProcessor.ProcessAvatar(avatar);
-
-            Assert.That(device.quest == null, Is.True, "NDMF removes the Quest set as EditorOnly.");
-            Assert.That(device.pc.activeSelf, Is.True);
-            Assert.That(device.pc.tag, Is.EqualTo("Untagged"));
-            Assert.That(UploadChecks.GetProblems(avatar.transform, false), Is.Empty);
-            Assert.That(UploadChecks.GetProblems(avatar.transform, true), Is.Empty);
-        }
-
-        [Test]
         public void RunsPasses_InPlayMode_FollowsApplyOnPlay()
         {
             var applyOnBuild = Config.ApplyOnBuild;
@@ -95,16 +79,16 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void SelectsSetsInBuild_FollowsApplyOnBuild()
+        public void NdmfBuilds_FollowsApplyOnBuild()
         {
             var applyOnBuild = Config.ApplyOnBuild;
             try
             {
                 Config.ApplyOnBuild = false;
-                Assert.That(Platforms.SelectsSetsInBuild(), Is.False);
+                Assert.That(Platforms.NdmfBuilds(), Is.False);
 
                 Config.ApplyOnBuild = true;
-                Assert.That(Platforms.SelectsSetsInBuild(), Is.True);
+                Assert.That(Platforms.NdmfBuilds(), Is.True);
             }
             finally
             {
@@ -343,28 +327,11 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(ours.Select(p => p.BitUsage), Is.EqualTo(new[] { 1 }));
         }
 
-        /// Add a device with its Quest set selected, so the NDMF pass has to switch it.
         private HapticDevice AddDevice(DeviceDefinition of)
         {
             var device = DeviceBuilder.CreateDevice(avatar.transform, of);
             setup.devices.Add(device);
-            SelectQuestSet(device);
             return device;
-        }
-
-        /// Give device a Quest set as an earlier version made it, if it has none, and make it the one that uploads.
-        private static void SelectQuestSet(HapticDevice device)
-        {
-            if (device.quest == null)
-            {
-                device.quest = new GameObject("Quest");
-                device.quest.transform.SetParent(device.offset, false);
-            }
-
-            Platforms.SetUploaded(device.pc, false);
-            Platforms.SetUploaded(device.quest, true);
-            device.pcParts.ForEach(part => Platforms.SetUploaded(part, false));
-            device.questParts.ForEach(part => Platforms.SetUploaded(part, true));
         }
 
         private void GiveFx(AnimatorController fx)

@@ -30,7 +30,7 @@ namespace bHaptics.VRChatAvatar
         private HapticsSetup setup;
         private VisualElement root;
         private bool removeOpen;
-        private string buildTool; // the tool whose upload does Switch Receivers' and Apply's work; null when the user does
+        private string buildTool; // the tool whose upload does Apply's work; null when the user does
 
         private DeviceDefinition[] Definitions => catalog.definitions;
 
@@ -46,10 +46,10 @@ namespace bHaptics.VRChatAvatar
             addDevice.clicked += () => ShowAddMenu(addDevice);
 
             // Show the result at once rather than wait for an event that active and tag changes may not send.
-            root.Q<Button>("switch-receivers").clicked += () =>
+            root.Q<Button>("remove-quest").clicked += () =>
             {
-                HapticsSetupActions.SwitchReceiverSets(setup);
-                ShowPlatform();
+                HapticsSetupActions.RemoveQuestSets(setup);
+                Refresh();
             };
 
             FillIndicators();
@@ -70,7 +70,7 @@ namespace bHaptics.VRChatAvatar
             EditorApplication.hierarchyChanged += Refresh;
             // An undone Apply changes only the descriptor and assets, which hierarchyChanged doesn't report.
             Undo.undoRedoPerformed += Refresh;
-            Platforms.BuildSelectsSetsChanged += Refresh;
+            Platforms.NdmfBuildsChanged += Refresh;
             RemoveRequested += OnRemoveRequested;
         }
 
@@ -78,7 +78,7 @@ namespace bHaptics.VRChatAvatar
         {
             EditorApplication.hierarchyChanged -= Refresh;
             Undo.undoRedoPerformed -= Refresh;
-            Platforms.BuildSelectsSetsChanged -= Refresh;
+            Platforms.NdmfBuildsChanged -= Refresh;
             RemoveRequested -= OnRemoveRequested;
         }
 
@@ -100,7 +100,7 @@ namespace bHaptics.VRChatAvatar
             var plan = IndicatorPlanner.Plan(setup);
             buildTool = Platforms.GetBuildTool(setup, plan);
             ShowSetupMessages();
-            ShowPlatform();
+            ShowQuestLeftovers();
             ShowUploadProblems();
             ShowLegacy(plan);
             SyncRows();
@@ -369,45 +369,34 @@ namespace bHaptics.VRChatAvatar
             root.Q("body").SetEnabled(!isAsset);
         }
 
-        /// Show the build target, and a message with a switch when a device uploads its Quest set: an error, or a note
-        /// when the build switches the sets.
-        private void ShowPlatform()
+        /// Show the build target, and a message with its button when a device has an earlier version's Quest
+        /// receivers: an error when they're on, since that blocks the upload, a warning otherwise.
+        private void ShowQuestLeftovers()
         {
             root.Q<InfoField>("build-target").text = GetBuildTargetName();
 
-            Show("platform-mismatch", Platforms.HasMismatch(setup));
-            var mismatch = root.Q<MessageBox>("platform-mismatch");
-            const string setFor = "Receivers are set up with the Quest (v2m) set, and every platform uses the PC (v2) set now.";
-            if (buildTool != null)
+            Show("quest-leftovers", Platforms.HasQuestLeftovers(setup));
+            var leftovers = root.Q<MessageBox>("quest-leftovers");
+            const string found = "Devices here still have the Quest (v2m) receivers an earlier version made, and every platform uses the PC (v2) ones now.";
+            if (Platforms.UploadsQuestSet(setup))
             {
-                mismatch.messageType = HelpBoxMessageType.Info;
-                mismatch.text = $"{setFor} {buildTool} switches them in the upload, so you don't have to.";
+                leftovers.messageType = HelpBoxMessageType.Error;
+                leftovers.text = $"{found} Uploads are blocked until you remove them.";
                 return;
             }
 
-            mismatch.messageType = HelpBoxMessageType.Error;
-            mismatch.text = $"{setFor} Uploads are blocked until you switch them.";
+            leftovers.messageType = HelpBoxMessageType.Warning;
+            leftovers.text = $"{found} Remove them.";
         }
 
-        /// Show what blocks the upload, one line each, as the build callback would report it; a set mismatch is left to
-        /// its own message and its switch, or, under NDMF, to the build.
+        /// Show what blocks the upload, one line each, as the build callback would report it; a device's Quest
+        /// receivers are left to their own message and its button.
         private void ShowUploadProblems()
         {
-            var isMobile = Platforms.IsBuildTargetMobile();
-            List<UploadChecks.Problem> problems;
-            if (buildTool != null)
-            {
-                problems = UploadChecks.GetProblemsAfterSelecting(setup, isMobile);
-            }
-            else
-            {
-                var mismatch = Platforms.HasMismatch(setup);
-                problems = UploadChecks.GetProblems(setup.transform, isMobile)
-                    .Where(problem => !(mismatch && problem.kind == UploadChecks.ProblemKind.QuestSchema))
-                    .ToList();
-            }
-
-            var lines = problems.Select(problem => problem.message).ToList();
+            var uploadsQuestSet = Platforms.UploadsQuestSet(setup);
+            var lines = UploadChecks.GetProblems(setup.transform, Platforms.IsBuildTargetMobile())
+                .Where(problem => !(uploadsQuestSet && problem.kind == UploadChecks.ProblemKind.QuestSchema))
+                .Select(problem => problem.message).ToList();
             Show("upload-blocked", lines.Count > 0);
             root.Q<MessageBox>("upload-blocked").text = "Uploads are blocked: " + string.Join("\n", lines);
         }

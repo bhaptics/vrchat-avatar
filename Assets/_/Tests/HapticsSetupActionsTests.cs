@@ -263,14 +263,14 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void HasMismatch_LeavesOutAnotherAvatarsObjects()
+        public void HasQuestLeftovers_LeavesOutAnotherAvatarsObjects()
         {
             var other = CreateOtherAvatarWithDevice(out var pasted);
             try
             {
                 SelectQuestSet(pasted);
 
-                Assert.That(Platforms.HasMismatch(setup), Is.False);
+                Assert.That(Platforms.HasQuestLeftovers(setup), Is.False);
             }
             finally
             {
@@ -302,7 +302,7 @@ namespace bHaptics.VRChatAvatar.Tests
             HapticsSetupActions.ResetDevice(setup, definition);
 
             Assert.That(oldQuest == null && device.quest == null, Is.True);
-            Assert.That(Platforms.UploadsPcSet(device), Is.True);
+            Assert.That(Platforms.HasQuestLeftovers(device), Is.False);
             Assert.That(CountReceivers(), Is.EqualTo(4));
         }
 
@@ -393,129 +393,101 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void SwitchReceiverSets_UploadsThePcSet()
+        public void RemoveQuestSets_DeletesTheQuestSetAndUploadsThePcSet()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
             SelectQuestSet(device);
+            var oldQuest = device.quest;
+            var pc = device.pc;
+            Assert.That(UploadChecks.GetProblems(avatar.transform, false).Select(problem => problem.kind),
+                Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }), "The scene uploads the Quest set.");
 
-            var switched = HapticsSetupActions.SwitchReceiverSets(setup);
+            var removed = HapticsSetupActions.RemoveQuestSets(setup);
 
-            Assert.That(switched, Is.EqualTo(1));
-            AssertUploadsSet(device, false);
+            Assert.That(removed, Is.EqualTo(1));
+            Assert.That(oldQuest == null && device.quest == null, Is.True);
+            Assert.That(device.pc, Is.EqualTo(pc), "The PC set stays, with the user's edits.");
+            Assert.That(device.pc.activeSelf, Is.True);
+            Assert.That(device.pc.tag, Is.EqualTo("Untagged"));
+            Assert.That(Platforms.HasQuestLeftovers(setup), Is.False);
+            Assert.That(CountReceivers(), Is.EqualTo(4));
+            Assert.That(UploadChecks.GetProblems(avatar.transform, false), Is.Empty);
         }
 
         [Test]
-        public void SwitchReceiverSets_LeavesMatchingDevicesAlone()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-
-            var switched = HapticsSetupActions.SwitchReceiverSets(setup);
-
-            Assert.That(switched, Is.EqualTo(0));
-            Assert.That(Platforms.UploadsPcSet(device), Is.True);
-        }
-
-        [Test]
-        public void SwitchReceiverSets_UndoBringsBackTheQuestSet()
+        public void RemoveQuestSets_DeletesAQuestSetThatDoesntUpload()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
             SelectQuestSet(device);
+            Platforms.SetUploaded(device.pc, true);
+            Platforms.SetUploaded(device.quest, false);
+            Assert.That(Platforms.UploadsQuestSet(setup), Is.False);
+
+            var removed = HapticsSetupActions.RemoveQuestSets(setup);
+
+            Assert.That(removed, Is.EqualTo(1));
+            Assert.That(device.quest == null, Is.True);
+            Assert.That(CountReceivers(), Is.EqualTo(4));
+        }
+
+        [Test]
+        public void RemoveQuestSets_LeavesOtherDevicesAlone()
+        {
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            var pc = device.pc;
+
+            var removed = HapticsSetupActions.RemoveQuestSets(setup);
+
+            Assert.That(removed, Is.EqualTo(0));
+            Assert.That(device.pc, Is.EqualTo(pc));
+        }
+
+        [Test]
+        public void RemoveQuestSets_UndoBringsBackTheQuestSet()
+        {
+            var device = HapticsSetupActions.AddDevice(setup, definition);
+            SelectQuestSet(device);
+            var questId = device.quest.GetInstanceID();
             Undo.IncrementCurrentGroup();
-            HapticsSetupActions.SwitchReceiverSets(setup);
+            HapticsSetupActions.RemoveQuestSets(setup);
 
             Undo.PerformUndo();
 
-            AssertUploadsSet(device, true);
+            var restored = setup.FindDevice(definition);
+            Assert.That(restored.quest != null && restored.quest.GetInstanceID() == questId, Is.True);
+            AssertUploadsQuestSet(restored);
         }
 
         [Test]
-        public void SwitchReceiverSets_SkipsADeletedSet()
+        public void RemoveQuestSets_TurnsOnAPcSetWhoseQuestSetIsGone()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
             SelectQuestSet(device);
             Object.DestroyImmediate(device.quest);
 
-            var switched = HapticsSetupActions.SwitchReceiverSets(setup);
+            var removed = HapticsSetupActions.RemoveQuestSets(setup);
 
-            Assert.That(switched, Is.EqualTo(1));
+            Assert.That(removed, Is.EqualTo(1));
             Assert.That(device.pc.activeSelf, Is.True);
             Assert.That(device.pc.tag, Is.EqualTo("Untagged"));
         }
 
         [Test]
-        public void SelectUploadedSets_LeavesOutAnotherAvatarsObjects()
+        public void RemoveQuestSets_LeavesOutAnotherAvatarsObjects()
         {
             var other = CreateOtherAvatarWithDevice(out var pasted);
             try
             {
                 SelectQuestSet(pasted);
 
-                Platforms.SelectUploadedSets(setup);
+                var removed = HapticsSetupActions.RemoveQuestSets(setup);
 
-                AssertUploadsSet(pasted, true);
+                Assert.That(removed, Is.EqualTo(0));
+                AssertUploadsQuestSet(pasted);
             }
             finally
             {
                 Object.DestroyImmediate(other);
-            }
-        }
-
-        [Test]
-        public void GetProblemsAfterSelecting_TakesTheDevicesAsSelected()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-
-            Assert.That(UploadChecks.GetProblems(avatar.transform, false).Select(problem => problem.kind),
-                Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }), "The scene uploads the Quest set.");
-            Assert.That(UploadChecks.GetProblemsAfterSelecting(setup, false), Is.Empty);
-        }
-
-        [Test]
-        public void GetProblemsAfterSelecting_StillReportsAReceiverOutsideTheDevices()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-            var stray = new GameObject("Stray");
-            stray.transform.SetParent(avatar.transform, false);
-            stray.AddComponent<VRCContactReceiver>().parameter = "bOSC/v2m/Head/0/self";
-
-            var problems = UploadChecks.GetProblemsAfterSelecting(setup, false);
-
-            // The stray Quest receiver would upload with the selected PC set; the message names the stray.
-            Assert.That(problems.Select(problem => problem.kind), Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }));
-            Assert.That(problems[0].message, Does.Contain("Stray"));
-        }
-
-        [Test]
-        public void GetProblemsAfterSelecting_CountsTheContactsOfTheSetItWillUpload()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-            AddContacts(device.pc.transform, UploadChecks.QuestContactLimit + 1);
-
-            var problems = UploadChecks.GetProblemsAfterSelecting(setup, true);
-
-            Assert.That(problems.Select(problem => problem.kind), Is.EqualTo(new[] { UploadChecks.ProblemKind.TooManyContacts }));
-        }
-
-        [Test]
-        public void GetProblemsAfterSelecting_LeavesOutTheContactsOfTheSetItWillDrop()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-            AddContacts(device.quest.transform, UploadChecks.QuestContactLimit + 1);
-
-            Assert.That(UploadChecks.GetProblemsAfterSelecting(setup, true), Is.Empty);
-        }
-
-        private static void AddContacts(Transform parent, int count)
-        {
-            for (var i = 0; i < count; i++)
-            {
-                var contact = new GameObject($"Contact {i}");
-                contact.transform.SetParent(parent, false);
-                contact.AddComponent<VRCContactSender>().localOnly = false;
             }
         }
 
@@ -794,17 +766,18 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void SwitchReceiverSets_OnAPrefabInstance_RecordsOverridesThatUndoReverts()
+        public void RemoveQuestSets_OnAPrefabInstance_RecordsOverridesThatUndoReverts()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
             SelectQuestSet(device);
             MakePrefabInstance();
             Undo.IncrementCurrentGroup();
 
-            HapticsSetupActions.SwitchReceiverSets(setup);
+            HapticsSetupActions.RemoveQuestSets(setup);
 
+            Assert.That(GetRemovedNames(), Is.EqualTo(new[] { "Quest" }));
             Assert.That(GetOverrides(device.pc), Is.EqualTo(new[] { "m_IsActive", "m_TagString" }));
-            Assert.That(GetOverrides(device.quest), Is.EqualTo(new[] { "m_IsActive", "m_TagString" }));
+            Assert.That(GetOverrides(setup), Does.Contain("devices.Array.data[0].quest"));
             Undo.PerformUndo();
             Assert.That(PrefabUtility.HasPrefabInstanceAnyOverrides(avatar, false), Is.False);
         }
@@ -885,7 +858,7 @@ namespace bHaptics.VRChatAvatar.Tests
             };
         }
 
-        /// Count the receivers anywhere under the avatar, active or not: six per device, four PC and two Quest.
+        /// Count the receivers anywhere under the avatar, active or not: four per device.
         private int CountReceivers()
         {
             return avatar.GetComponentsInChildren<VRCContactReceiver>(true).Length;
@@ -943,15 +916,13 @@ namespace bHaptics.VRChatAvatar.Tests
             device.questParts.ForEach(part => Platforms.SetUploaded(part, true));
         }
 
-        /// Assert that device uploads its Quest or PC set, active and untagged, and keeps the other inactive and EditorOnly.
-        private static void AssertUploadsSet(HapticDevice device, bool quest)
+        /// Assert that device uploads its Quest set, active and untagged, and keeps the PC set inactive and EditorOnly.
+        private static void AssertUploadsQuestSet(HapticDevice device)
         {
-            var uploaded = quest ? device.quest : device.pc;
-            var kept = quest ? device.pc : device.quest;
-            Assert.That(uploaded.activeSelf, Is.True);
-            Assert.That(uploaded.tag, Is.EqualTo("Untagged"));
-            Assert.That(kept.activeSelf, Is.False);
-            Assert.That(kept.tag, Is.EqualTo("EditorOnly"));
+            Assert.That(device.quest.activeSelf, Is.True);
+            Assert.That(device.quest.tag, Is.EqualTo("Untagged"));
+            Assert.That(device.pc.activeSelf, Is.False);
+            Assert.That(device.pc.tag, Is.EqualTo("EditorOnly"));
         }
 
         /// Give the test definition a mesh: Unity's built-in cube.

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -37,32 +36,9 @@ namespace bHaptics.VRChatAvatar
         /// empty when nothing does or no bHaptics receiver uploads.
         public static List<Problem> GetProblems(Transform avatarRoot, bool isMobile)
         {
-            return GetProblems(avatarRoot, isMobile, receiver => IsUploaded(receiver, avatarRoot), contact => IsEditorOnly(contact, avatarRoot));
-        }
-
-        /// Get what would block uploading setup's avatar once the build has made every device upload its PC set,
-        /// as the NDMF pass does: the inspector's view when that pass runs.
-        internal static List<Problem> GetProblemsAfterSelecting(HapticsSetup setup, bool isMobile)
-        {
-            var avatarRoot = setup.transform;
-            var selected = new Dictionary<GameObject, bool>();
-            foreach (var device in setup.devices.Where(setup.IsOnThisAvatar))
-            {
-                AddSelected(selected, device.pc, true);
-                AddSelected(selected, device.quest, false);
-                device.pcParts.ForEach(part => AddSelected(selected, part, true));
-                device.questParts.ForEach(part => AddSelected(selected, part, false));
-            }
-
-            return GetProblems(avatarRoot, isMobile, receiver => IsUploadedAfterSelecting(receiver, avatarRoot, selected),
-                contact => IsEditorOnlyAfterSelecting(contact, avatarRoot, selected));
-        }
-
-        private static List<Problem> GetProblems(Transform avatarRoot, bool isMobile, Func<VRCContactReceiver, bool> isUploaded, Func<Component, bool> isEditorOnly)
-        {
             var problems = new List<Problem>();
             var uploaded = avatarRoot.GetComponentsInChildren<VRCContactReceiver>(true)
-                .Where(receiver => receiver.parameter != null && isUploaded(receiver))
+                .Where(receiver => receiver.parameter != null && IsUploaded(receiver, avatarRoot))
                 .ToList();
             var renamed = uploaded.Where(receiver => IsRenamed(receiver.parameter)).ToList();
             var haptic = uploaded.Where(receiver => receiver.parameter.StartsWith("bOSC/") && !renamed.Contains(receiver)).ToList();
@@ -84,13 +60,13 @@ namespace bHaptics.VRChatAvatar
             {
                 problems.Add(Create(ProblemKind.QuestSchema,
                     $"Quest (v2m) receivers would upload, and every platform uses the PC (v2) ones now: {Describe(quest.Select(receiver => receiver.name))}. "
-                    + "Click Switch Receivers Now in bHaptics Setup for a device's. Delete the ones the legacy package added, and add those devices in bHaptics Setup."));
+                    + "Click Remove Quest Receivers in bHaptics Setup for a device's. Delete the ones the legacy package added, and add those devices in bHaptics Setup."));
             }
 
             if (isMobile)
             {
                 // VRChat counts inactive contacts too, since an animation can turn them on.
-                var contacts = avatarRoot.GetComponentsInChildren<ContactBase>(true).Count(contact => !contact.localOnly && !isEditorOnly(contact));
+                var contacts = avatarRoot.GetComponentsInChildren<ContactBase>(true).Count(contact => !contact.localOnly && !IsEditorOnly(contact, avatarRoot));
                 if (contacts > QuestContactLimit)
                 {
                     problems.Add(Create(ProblemKind.TooManyContacts,
@@ -106,62 +82,6 @@ namespace bHaptics.VRChatAvatar
         internal static bool IsUploaded(Component target, Transform avatarRoot)
         {
             return target.gameObject.activeInHierarchy && !IsEditorOnly(target, avatarRoot);
-        }
-
-        /// IsUploaded, with each selected set or part taken as it will be rather than as it is.
-        private static bool IsUploadedAfterSelecting(Component target, Transform avatarRoot, Dictionary<GameObject, bool> selected)
-        {
-            for (var current = target.transform; current != avatarRoot && current != null; current = current.parent)
-            {
-                if (selected.TryGetValue(current.gameObject, out var uploaded))
-                {
-                    if (!uploaded)
-                    {
-                        return false;
-                    }
-                }
-                else if (!current.gameObject.activeSelf || current.CompareTag("EditorOnly"))
-                {
-                    return false;
-                }
-            }
-
-            return IsUploaded(avatarRoot, avatarRoot);
-        }
-
-        /// IsEditorOnly, with each selected set or part taken as it will be rather than as it is.
-        private static bool IsEditorOnlyAfterSelecting(Component target, Transform avatarRoot, Dictionary<GameObject, bool> selected)
-        {
-            for (var current = target.transform; current != null; current = current.parent)
-            {
-                if (selected.TryGetValue(current.gameObject, out var uploaded))
-                {
-                    if (!uploaded)
-                    {
-                        return true;
-                    }
-                }
-                else if (current.CompareTag("EditorOnly"))
-                {
-                    return true;
-                }
-
-                if (current == avatarRoot)
-                {
-                    break;
-                }
-            }
-
-            return false;
-        }
-
-        private static void AddSelected(Dictionary<GameObject, bool> selected, GameObject target, bool uploaded)
-        {
-            // An object the user deleted stays missing, as SetUploaded leaves it.
-            if (target != null)
-            {
-                selected[target] = uploaded;
-            }
         }
 
         internal static bool IsEditorOnly(Component target, Transform avatarRoot)
