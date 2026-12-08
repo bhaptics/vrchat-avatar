@@ -369,12 +369,10 @@ namespace bHaptics.VRChatAvatar
             root.Q("body").SetEnabled(!isAsset);
         }
 
-        /// Show the build target, and a message with its button when a device has an earlier version's Quest
-        /// receivers: an error when they're on, since that blocks the upload, a warning otherwise.
+        /// Show a message with its button when a device has an earlier version's Quest receivers: an error when
+        /// they're on, since that blocks the upload, a warning otherwise.
         private void ShowQuestLeftovers()
         {
-            root.Q<InfoField>("build-target").text = GetBuildTargetName();
-
             Show("quest-leftovers", Platforms.HasQuestLeftovers(setup));
             var leftovers = root.Q<MessageBox>("quest-leftovers");
             const string found = "Devices here still have the Quest (v2m) receivers an earlier version made, and every platform uses the PC (v2) ones now.";
@@ -399,23 +397,6 @@ namespace bHaptics.VRChatAvatar
                 .Select(problem => problem.message).ToList();
             Show("upload-blocked", lines.Count > 0);
             root.Q<MessageBox>("upload-blocked").text = "Uploads are blocked: " + string.Join("\n", lines);
-        }
-
-        /// Returns the build target's name as Build Settings shows it, for the platforms VRChat builds.
-        private static string GetBuildTargetName()
-        {
-            switch (EditorUserBuildSettings.activeBuildTarget)
-            {
-                case BuildTarget.Android:
-                    return "Android";
-                case BuildTarget.iOS:
-                    return "iOS";
-                case BuildTarget.StandaloneWindows:
-                case BuildTarget.StandaloneWindows64:
-                    return "Windows";
-                default:
-                    return EditorUserBuildSettings.activeBuildTarget.ToString();
-            }
         }
 
         /// Rows are kept across refreshes, so a field in use survives.
