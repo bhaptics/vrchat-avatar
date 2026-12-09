@@ -47,8 +47,8 @@ an indicator on or off, upload both builds again so they stay in step.
 ### Avatars set up with an earlier 3.0 preview
 
 Earlier previews gave each device a second, smaller set of receivers for Quest. They aren't used
-any more, and an avatar that would upload them is blocked. Click **Remove Quest Receivers** in
-bHaptics Setup: it deletes them and keeps the others, with your edits.
+any more, and an avatar that would upload them is blocked. Click **Reset** on that device in
+bHaptics Setup: it rebuilds the device's receivers from the defaults and keeps its Offset.
 
 ## With Modular Avatar or VRCFury
 

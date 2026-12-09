@@ -14,8 +14,8 @@ to use this version.
 - Device models to place devices by eye, with a **Mesh Type** choice of High Poly or Low Poly for
   the vest, and indicators that light up where you're touched, for you and for others.
 - The same receivers and indicators on PC and Quest. The Quest Player now reads the PC schema, so
-  the smaller Quest set earlier previews made is gone; **Remove Quest Receivers** takes it off
-  avatars that have it.
+  the smaller Quest set earlier previews made is gone; **Reset** takes it off a device that has
+  it.
 - **Apply Indicators**, which works on copies of the FX controller and Expression Parameters and
   never edits the originals.
 - Upload checks that stop an avatar the Player would misread: Quest (v2m) receivers, receivers

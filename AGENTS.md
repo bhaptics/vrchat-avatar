@@ -191,8 +191,8 @@ Rules any design has to keep:
   (Mesh Type: High Poly or Low Poly, where the definition has both), never the platform's; a new
   device starts on High Poly. Hand and Foot are discontinued and left out of the catalog, so Add
   Device doesn't offer them, but their definitions stay. Devices set up by an earlier preview may
-  still carry a Quest (v2m) set: the inspector warns, Remove Quest Receivers deletes it, and no
-  build fixes it on its own.
+  still carry a Quest (v2m) set: the upload check blocks one that would upload, Reset deletes it,
+  and no build fixes it on its own.
 - **Node layout.** Nodes follow the current products, which drive two contract nodes with one
   motor: the vest's rows 3 and 4 (12+16, 13+17, 14+18, 15+19, front and back) and the forearm's
   0+3, 1+4, 2+5. Each pair is one node holding both nodes' receivers, so older hardware still gets
