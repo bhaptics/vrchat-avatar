@@ -55,6 +55,18 @@ namespace bHaptics.VRChatAvatar
             ApplyShowIndicator(device);
         }
 
+        /// Get device's receiver sets and parts that still exist, an earlier version's Quest ones among them; the
+        /// user may have deleted some. They can sit outside the device root: parts go under finger bones, and the
+        /// user may move a set anywhere.
+        public static List<GameObject> GetSetsAndParts(HapticDevice device)
+        {
+            var objects = new List<GameObject> { device.receiverSet, device.quest };
+            objects.AddRange(device.parts);
+            objects.AddRange(device.questParts);
+            objects.RemoveAll(o => o == null);
+            return objects;
+        }
+
         /// Put the mesh and material of device's Mesh Type into its mesh object, which stays where it is.
         /// A definition without a low-poly mesh keeps its only one.
         public static void ApplyMeshType(HapticDevice device)

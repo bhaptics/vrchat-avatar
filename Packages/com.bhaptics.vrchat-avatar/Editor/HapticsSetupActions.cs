@@ -218,25 +218,6 @@ namespace bHaptics.VRChatAvatar
             }
         }
 
-        /// Get device's receiver sets and parts that still exist; the user may have deleted some.
-        private static GameObject[] GetExistingSets(HapticDevice device)
-        {
-            var sets = new List<GameObject>();
-            if (device.receiverSet != null)
-            {
-                sets.Add(device.receiverSet);
-            }
-
-            if (device.quest != null)
-            {
-                sets.Add(device.quest);
-            }
-
-            sets.AddRange(device.parts.FindAll(part => part != null));
-            sets.AddRange(device.questParts.FindAll(part => part != null));
-            return sets.ToArray();
-        }
-
         /// Destroy device's objects that still exist, recorded for
         /// Undo: the device root, and the sets and parts outside it.
         private static void DestroyObjects(HapticDevice device)
@@ -249,11 +230,10 @@ namespace bHaptics.VRChatAvatar
             DestroySetsAndParts(device);
         }
 
-        /// Destroy device's receiver sets and parts that still exist, recorded for Undo. Parts sit under finger bones,
-        /// and the user may move a set anywhere, so both can be outside the device root.
+        /// Destroy device's receiver sets and parts that still exist, recorded for Undo.
         private static void DestroySetsAndParts(HapticDevice device)
         {
-            foreach (var target in GetExistingSets(device))
+            foreach (var target in DeviceBuilder.GetSetsAndParts(device))
             {
                 // One the user nested under another went with it.
                 if (target != null)
