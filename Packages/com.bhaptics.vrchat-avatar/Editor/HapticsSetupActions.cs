@@ -99,11 +99,9 @@ namespace bHaptics.VRChatAvatar
             // Only our sets go, wherever the user moved them; anything else under the Offset stays.
             DestroySetsAndParts(device);
 
-            // CreateReceiverSets writes device.receiverSet, device.quest and the parts, so record setup first.
+            // BuildContents writes device.receiverSet, device.quest and the parts, so record setup first.
             Undo.RecordObject(setup, undoName);
-            DeviceBuilder.CreateReceiverSets(setup.transform, device);
-            DeviceBuilder.AddMeshes(device);
-            DeviceBuilder.AddIndicator(device);
+            DeviceBuilder.BuildContents(setup.transform, device);
 
             Undo.RegisterCreatedObjectUndo(device.receiverSet, undoName);
             RegisterCreatedParts(device, undoName);
@@ -267,7 +265,7 @@ namespace bHaptics.VRChatAvatar
 
         private static void RegisterCreatedParts(HapticDevice device, string undoName)
         {
-            foreach (var part in device.parts.Concat(device.questParts))
+            foreach (var part in device.parts)
             {
                 Undo.RegisterCreatedObjectUndo(part, undoName);
             }

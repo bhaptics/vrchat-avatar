@@ -51,7 +51,7 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void AddDevice_BuildsRootOffsetAndBothSets()
+        public void AddDevice_BuildsRootOffsetAndReceiverSet()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
 

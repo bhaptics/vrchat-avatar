@@ -8,6 +8,8 @@ namespace bHaptics.VRChatAvatar
     /// Builds a device's scene objects from its definition; records nothing for Undo.
     internal static class DeviceBuilder
     {
+        private const string SetName = "Receivers";
+
         /// Create the device root, Offset, receiver set, mesh and indicator.
         public static HapticDevice CreateDevice(Transform avatarRoot, DeviceDefinition definition)
         {
@@ -30,31 +32,27 @@ namespace bHaptics.VRChatAvatar
                 deviceRoot = deviceRoot,
                 offset = offset,
             };
-            CreateReceiverSets(avatarRoot, device);
-
-            AddMeshes(device);
-            AddIndicator(device);
+            BuildContents(avatarRoot, device);
 
             return device;
         }
 
-        /// Create the receiver set under device's Offset, and a glove's fingertip parts under its finger bones.
+        /// Create what sits under device's Offset: the receiver set, with a glove's fingertip parts under its finger
+        /// bones, and the mesh and indicator inside the set, so they follow its active state and EditorOnly tag.
         /// No Quest set: v2 serves every platform. A device keeps the one an earlier version made until it's reset.
-        public static void CreateReceiverSets(Transform avatarRoot, HapticDevice device)
+        public static void BuildContents(Transform avatarRoot, HapticDevice device)
         {
             device.parts.Clear();
             device.questParts.Clear();
-            device.receiverSet = CreateReceiverSet("Receivers", avatarRoot, device, device.definition.nodes, device.parts);
             device.quest = null;
             device.questMeshObject = null;
-        }
 
-        /// The mesh goes inside the set, so it follows its active state and EditorOnly tag.
-        public static void AddMeshes(HapticDevice device)
-        {
+            device.receiverSet = CreateReceiverSet(avatarRoot, device);
             device.meshObject = AddMesh(device.receiverSet, device.definition.mesh, device.definition.material);
             ApplyMeshType(device);
             ApplyShowMesh(device);
+            device.indicatorObject = CreateIndicator(device.receiverSet, device.definition.indicatorModel, device.definition.indicatorMaterial);
+            ApplyShowIndicator(device);
         }
 
         /// Put the mesh and material of device's Mesh Type into its mesh object, which stays where it is.
@@ -79,13 +77,6 @@ namespace bHaptics.VRChatAvatar
             Platforms.SetUploaded(device.questMeshObject, device.showMesh);
         }
 
-        /// The indicator goes inside the receiver set, for the same reason as the meshes.
-        public static void AddIndicator(HapticDevice device)
-        {
-            device.indicatorObject = CreateIndicator(device.receiverSet, device.definition.indicatorModel, device.definition.indicatorMaterial);
-            ApplyShowIndicator(device);
-        }
-
         /// A hidden indicator is inactive and EditorOnly, like a hidden mesh.
         public static void ApplyShowIndicator(HapticDevice device)
         {
@@ -99,10 +90,12 @@ namespace bHaptics.VRChatAvatar
             return child;
         }
 
-        /// Create one receiver set under device's Offset. Returns the set.
-        private static GameObject CreateReceiverSet(string name, Transform avatarRoot, HapticDevice device, DeviceDefinition.Node[] nodes, List<GameObject> parts)
+        /// Create the receiver set under device's Offset, adding a glove's fingertip parts to device.parts.
+        /// Returns the set.
+        private static GameObject CreateReceiverSet(Transform avatarRoot, HapticDevice device)
         {
-            var set = CreateChild(name, device.offset);
+            var nodes = device.definition.nodes;
+            var set = CreateChild(SetName, device.offset);
             for (var i = 0; i < nodes.Length; i++)
             {
                 var node = nodes[i];
@@ -112,7 +105,7 @@ namespace bHaptics.VRChatAvatar
                     if (bone != null)
                     {
                         // A fingertip node lives under its finger bone so it follows the curl, outside the set.
-                        nodeTransform = CreatePart($"bHaptics {device.definition.displayName} {node.name} {name}", bone, parts);
+                        nodeTransform = CreatePart($"bHaptics {device.definition.displayName} {node.name} {SetName}", bone, device.parts);
                         nodeTransform.position = position;
                     }
                     else
