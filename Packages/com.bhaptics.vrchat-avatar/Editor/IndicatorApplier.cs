@@ -165,7 +165,7 @@ namespace bHaptics.VRChatAvatar
                     yield return behaviour;
                 }
 
-                foreach (var tree in GetTrees(state.motion))
+                foreach (var tree in Expand(state.motion).OfType<BlendTree>())
                 {
                     yield return tree;
                 }
@@ -224,24 +224,6 @@ namespace bHaptics.VRChatAvatar
             {
                 AssetDatabase.RemoveObjectFromAsset(clip);
                 Object.DestroyImmediate(clip, true);
-            }
-        }
-
-        private static IEnumerable<BlendTree> GetTrees(Motion motion)
-        {
-            var tree = motion as BlendTree;
-            if (tree == null)
-            {
-                yield break;
-            }
-
-            yield return tree;
-            foreach (var child in tree.children)
-            {
-                foreach (var nested in GetTrees(child.motion))
-                {
-                    yield return nested;
-                }
             }
         }
 
