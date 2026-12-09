@@ -301,6 +301,39 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void ParametersReadInSubStateMachinesAndNestedTrees_Stay()
+        {
+            var fx = new AnimatorController();
+            var read = new[] { "bOSC/v2/Head/0/self", "bOSC/v2/Head/0/others", "bOSC/v2/Head/1/self" };
+            foreach (var name in read.Append("bOSC/v2/Head/1/others"))
+            {
+                fx.AddParameter(name, AnimatorControllerParameterType.Float);
+            }
+
+            fx.AddLayer("Mine");
+            var inner = fx.layers[0].stateMachine.AddStateMachine("Outer").AddStateMachine("Inner");
+            var idle = inner.AddState("Idle");
+            idle.AddTransition(inner.AddState("Blush")).AddCondition(AnimatorConditionMode.Greater, 0.1f, read[0]);
+            var nested = new BlendTree { blendType = BlendTreeType.Direct };
+            nested.AddChild(new AnimationClip());
+            var children = nested.children;
+            children[0].directBlendParameter = read[1];
+            nested.children = children;
+            var glow = new BlendTree();
+            glow.AddChild(nested);
+            idle.motion = glow;
+            idle.speedParameterActive = true;
+            idle.speedParameter = read[2];
+            descriptor.customizeAnimationLayers = true;
+            descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = fx } };
+            HapticsSetupActions.SetIndicatorShown(setup, definition, false);
+
+            var plan = IndicatorPlanner.Plan(setup);
+
+            Assert.That(plan.fxParametersToRemove, Is.EqualTo(new[] { "bOSC/v2/Head/1/others" }));
+        }
+
+        [Test]
         public void OurBoolsOfAnotherTypeOrUnsynced_AreFixed()
         {
             var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
