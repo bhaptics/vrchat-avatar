@@ -14,11 +14,10 @@ namespace bHaptics.VRChatAvatar
     {
         internal const string Prefix = "bHaptics/"; // our layers and synced Bools
         internal const string IsLocal = "IsLocal";
-        internal const string ReceiverPrefix = "bOSC/";
         internal const string LegacyLayerPrefix = "bHapticsOSC__"; // the legacy package's indicator layers
         internal const string NotOnRoot = "Put bHaptics Setup on the avatar root, next to its VRC Avatar Descriptor.";
         // Prefixes of parameters ours to clean: the contract, our Bools, and legacy schemas the Players must not see.
-        private static readonly string[] OwnedPrefixes = { ReceiverPrefix, Prefix, "bOSC_v1_", "bHapticsOSC_" };
+        private static readonly string[] OwnedPrefixes = new[] { Contract.Prefix, Prefix }.Concat(Contract.LegacyPrefixes).ToArray();
         // VRChat's default expressions, which an avatar without its own uses; Apply starts from copies of them.
         internal const string DefaultParametersPath = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Expressions Menu/DefaultExpressionParameters.asset";
         internal const string DefaultMenuPath = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Expressions Menu/DefaultExpressionsMenu.asset";
@@ -276,13 +275,12 @@ namespace bHaptics.VRChatAvatar
             }
 
             // A user's layer may read the receivers or our Bools; dropping those would break it.
-            const string schema = "bOSC/v2/";
             var readByOthers = GetParametersUsedBy(plan.fx.layers.Where(l => !l.name.StartsWith(Prefix) && !l.name.StartsWith(LegacyLayerPrefix)));
             foreach (var parameter in plan.fx.parameters.Where(p => OwnedPrefixes.Any(p.name.StartsWith)))
             {
                 if (!needed.TryGetValue(parameter.name, out var type))
                 {
-                    if (readByOthers.Contains(parameter.name) && (parameter.name.StartsWith(schema) || parameter.name.StartsWith(Prefix)))
+                    if (readByOthers.Contains(parameter.name) && (parameter.name.StartsWith(Contract.V2) || parameter.name.StartsWith(Prefix)))
                     {
                         continue;
                     }

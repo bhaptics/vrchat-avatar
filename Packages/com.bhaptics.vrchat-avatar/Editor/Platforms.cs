@@ -19,6 +19,8 @@ namespace bHaptics.VRChatAvatar
             NdmfBuildsChanged?.Invoke();
         }
 
+        internal const string EditorOnly = "EditorOnly"; // Unity's tag for objects that builds leave out
+
         internal const string Ndmf = "NDMF";
         internal const string VRCFury = "VRCFury";
 
@@ -88,13 +90,13 @@ namespace bHaptics.VRChatAvatar
             }
 
             target.SetActive(uploaded);
-            target.tag = uploaded ? "Untagged" : "EditorOnly";
+            target.tag = uploaded ? "Untagged" : EditorOnly;
         }
 
         /// The set's own state only; UploadChecks.IsUploaded also looks at its parents.
         private static bool IsUploaded(GameObject set)
         {
-            return set.activeSelf && !set.CompareTag("EditorOnly");
+            return set.activeSelf && !set.CompareTag(EditorOnly);
         }
     }
 }

@@ -11,7 +11,7 @@ namespace bHaptics.VRChatAvatar
     {
         // Assets/bHapticsOSC, the same in every legacy version.
         private const string FolderGuid = "9b3e57fee7640ff468876b1eff944969";
-        private static readonly string[] AddressPrefixes = { "bOSC/", "bOSC_v1_", "bHapticsOSC_" };
+        private static readonly string[] AddressPrefixes = Contract.LegacyPrefixes.Prepend(Contract.Prefix).ToArray();
 
         /// Get the uploaded receivers on setup's avatar that write a bHaptics address
         /// outside its devices' objects. A node the user moved out of its set is

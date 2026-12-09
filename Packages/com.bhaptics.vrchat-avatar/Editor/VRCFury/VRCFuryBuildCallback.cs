@@ -75,7 +75,7 @@ namespace bHaptics.VRChatAvatar
 
             var controller = FuryComponents.CreateFullController(avatarGameObject);
             // Global parameters keep their names; the Players read only the contract addresses.
-            controller.AddGlobalParam(IndicatorPlanner.ReceiverPrefix + "*");
+            controller.AddGlobalParam(Contract.Prefix + "*");
             controller.AddGlobalParam(IndicatorPlanner.Prefix + "*");
             controller.AddParams(CreateParameters(plan));
             if (plan.layers.Count > 0)

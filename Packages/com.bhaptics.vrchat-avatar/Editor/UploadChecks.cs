@@ -24,7 +24,7 @@ namespace bHaptics.VRChatAvatar
 
         // A contract address with more around it was renamed by another
         // tool: Modular Avatar appends $<hash>, VRCFury prefixes VF_<n>_.
-        private static readonly Regex Address = new Regex($@"bOSC/v2m?/({Indicators.Segments})/\d+/(self|others)");
+        private static readonly Regex Address = new Regex($@"{Contract.Prefix}v2m?/({Contract.Segments})/\d+/(self|others)");
 
         public class Problem
         {
@@ -41,7 +41,7 @@ namespace bHaptics.VRChatAvatar
                 .Where(receiver => receiver.parameter != null && IsUploaded(receiver, avatarRoot))
                 .ToList();
             var renamed = uploaded.Where(receiver => IsRenamed(receiver.parameter)).ToList();
-            var haptic = uploaded.Where(receiver => receiver.parameter.StartsWith("bOSC/") && !renamed.Contains(receiver)).ToList();
+            var haptic = uploaded.Where(receiver => receiver.parameter.StartsWith(Contract.Prefix) && !renamed.Contains(receiver)).ToList();
             if (haptic.Count == 0 && renamed.Count == 0)
             {
                 return problems;
@@ -55,7 +55,7 @@ namespace bHaptics.VRChatAvatar
             }
 
             // On every platform, new uploads and updates alike: v2 serves them all, and v2 with v2m confuses the Players.
-            var quest = haptic.Where(receiver => receiver.parameter.StartsWith("bOSC/v2m/")).ToList();
+            var quest = haptic.Where(receiver => receiver.parameter.StartsWith(Contract.V2m)).ToList();
             if (quest.Count > 0)
             {
                 problems.Add(Create(ProblemKind.QuestSchema,
@@ -88,7 +88,7 @@ namespace bHaptics.VRChatAvatar
         {
             for (var current = target.transform; current != null; current = current.parent)
             {
-                if (current.CompareTag("EditorOnly"))
+                if (current.CompareTag(Platforms.EditorOnly))
                 {
                     return true;
                 }
