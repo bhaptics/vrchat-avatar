@@ -45,13 +45,6 @@ namespace bHaptics.VRChatAvatar
             var addDevice = root.Q<Button>("add-device");
             addDevice.clicked += () => ShowAddMenu(addDevice);
 
-            // Show the result at once rather than wait for an event that active and tag changes may not send.
-            root.Q<Button>("remove-quest").clicked += () =>
-            {
-                HapticsSetupActions.RemoveQuestSets(setup);
-                Refresh();
-            };
-
             FillIndicators();
             FillRemove();
             FillLegacy();
@@ -100,7 +93,6 @@ namespace bHaptics.VRChatAvatar
             var plan = IndicatorPlanner.Plan(setup);
             buildTool = Platforms.GetBuildTool(setup, plan);
             ShowSetupMessages();
-            ShowQuestLeftovers();
             ShowUploadProblems();
             ShowLegacy(plan);
             SyncRows();
@@ -125,32 +117,10 @@ namespace bHaptics.VRChatAvatar
             root.Q("body").SetEnabled(!isAsset);
         }
 
-        /// Show a message with its button when a device has an earlier version's Quest receivers: an error when
-        /// they're on, since that blocks the upload, a warning otherwise.
-        private void ShowQuestLeftovers()
-        {
-            Show("quest-leftovers", Platforms.HasQuestLeftovers(setup));
-            var leftovers = root.Q<MessageBox>("quest-leftovers");
-            const string found = "Devices here still have the Quest (v2m) receivers an earlier version made, and every platform uses the PC (v2) ones now.";
-            if (Platforms.UploadsQuestSet(setup))
-            {
-                leftovers.messageType = HelpBoxMessageType.Error;
-                leftovers.text = $"{found} Uploads are blocked until you remove them.";
-                return;
-            }
-
-            leftovers.messageType = HelpBoxMessageType.Warning;
-            leftovers.text = $"{found} Remove them.";
-        }
-
-        /// Show what blocks the upload, one line each, as the build callback would report it; a device's Quest
-        /// receivers are left to their own message and its button.
+        /// Show what blocks the upload, one line each, as the build callback would report it.
         private void ShowUploadProblems()
         {
-            var uploadsQuestSet = Platforms.UploadsQuestSet(setup);
-            var lines = UploadChecks.GetProblems(setup.transform, Platforms.IsBuildTargetMobile())
-                .Where(problem => !(uploadsQuestSet && problem.kind == UploadChecks.ProblemKind.QuestSchema))
-                .Select(problem => problem.message).ToList();
+            var lines = UploadChecks.GetProblems(setup.transform, Platforms.IsBuildTargetMobile()).Select(problem => problem.message).ToList();
             Show("upload-blocked", lines.Count > 0);
             root.Q<MessageBox>("upload-blocked").text = "Uploads are blocked: " + string.Join("\n", lines);
         }

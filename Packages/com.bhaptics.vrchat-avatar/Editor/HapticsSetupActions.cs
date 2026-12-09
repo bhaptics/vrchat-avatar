@@ -113,61 +113,6 @@ namespace bHaptics.VRChatAvatar
             return true;
         }
 
-        /// Delete the Quest set, parts and mesh an earlier version made for each device, and turn its receivers
-        /// on, as a newly added device's are; edits to its receiver set stay. Returns how many devices changed.
-        public static int RemoveQuestSets(HapticsSetup setup)
-        {
-            if (!IsEditable(setup))
-            {
-                return 0;
-            }
-
-            var undoName = "Remove bHaptics Quest Receivers";
-            Undo.SetCurrentGroupName(undoName);
-            var removed = 0;
-            foreach (var device in setup.devices)
-            {
-                // Another avatar's objects stay.
-                if (!Platforms.HasQuestLeftovers(device) || !setup.IsOnThisAvatar(device))
-                {
-                    continue;
-                }
-
-                var quest = new List<GameObject> { device.quest, device.questMeshObject };
-                quest.AddRange(device.questParts);
-                foreach (var target in quest)
-                {
-                    // The mesh sits in the set, so it went with it unless the user moved it.
-                    if (target != null)
-                    {
-                        Undo.DestroyObjectImmediate(target);
-                    }
-                }
-
-                // One RecordObjects call for all targets: see the class comment.
-                var kept = new List<GameObject> { device.receiverSet };
-                kept.AddRange(device.parts);
-                kept.RemoveAll(target => target == null);
-                Undo.RecordObjects(kept.ToArray(), undoName);
-                foreach (var target in kept)
-                {
-                    Platforms.SetUploaded(target, true);
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(target);
-                }
-
-                Undo.RecordObject(setup, undoName);
-                device.quest = null;
-                device.questMeshObject = null;
-                device.questParts.Clear();
-                PrefabUtility.RecordPrefabInstancePropertyModifications(setup);
-
-                removed++;
-            }
-
-            Debug.Log($"[bHaptics] Removed the Quest receivers of {removed} devices.", setup);
-            return removed;
-        }
-
         /// Show or hide the device's meshes, recorded for Undo. Returns false when setup doesn't have the device.
         public static bool SetMeshShown(HapticsSetup setup, DeviceDefinition definition, bool shown)
         {

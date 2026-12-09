@@ -26,7 +26,7 @@ namespace bHaptics.VRChatAvatar
         public MeshType meshType;
         public bool showIndicator = true;
 
-        // What an earlier version made for Quest. Nothing sets these; Remove Quest Receivers and Reset clear them.
+        // What an earlier version made for Quest. Nothing sets these; Reset clears them.
         public GameObject quest;
         public GameObject questMeshObject;
         public List<GameObject> questParts = new List<GameObject>();

@@ -263,22 +263,6 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void HasQuestLeftovers_LeavesOutAnotherAvatarsObjects()
-        {
-            var other = CreateOtherAvatarWithDevice(out var pasted);
-            try
-            {
-                SelectQuestSet(pasted);
-
-                Assert.That(Platforms.HasQuestLeftovers(setup), Is.False);
-            }
-            finally
-            {
-                Object.DestroyImmediate(other);
-            }
-        }
-
-        [Test]
         public void ResetDevice_ReplacesTheSet()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
@@ -298,12 +282,14 @@ namespace bHaptics.VRChatAvatar.Tests
             var device = HapticsSetupActions.AddDevice(setup, definition);
             SelectQuestSet(device);
             var oldQuest = device.quest;
+            Assert.That(UploadChecks.GetProblems(avatar.transform, false).Select(problem => problem.kind),
+                Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }), "The scene uploads the Quest set.");
 
             HapticsSetupActions.ResetDevice(setup, definition);
 
             Assert.That(oldQuest == null && device.quest == null, Is.True);
-            Assert.That(Platforms.HasQuestLeftovers(device), Is.False);
             Assert.That(CountReceivers(), Is.EqualTo(4));
+            Assert.That(UploadChecks.GetProblems(avatar.transform, false), Is.Empty, "Reset is the way out of the upload block.");
         }
 
         [Test]
@@ -390,105 +376,6 @@ namespace bHaptics.VRChatAvatar.Tests
             var reset = HapticsSetupActions.ResetDevice(setup, definition);
 
             Assert.That(reset, Is.False);
-        }
-
-        [Test]
-        public void RemoveQuestSets_DeletesTheQuestSetAndUploadsThePcSet()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-            var oldQuest = device.quest;
-            var receiverSet = device.receiverSet;
-            Assert.That(UploadChecks.GetProblems(avatar.transform, false).Select(problem => problem.kind),
-                Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }), "The scene uploads the Quest set.");
-
-            var removed = HapticsSetupActions.RemoveQuestSets(setup);
-
-            Assert.That(removed, Is.EqualTo(1));
-            Assert.That(oldQuest == null && device.quest == null, Is.True);
-            Assert.That(device.receiverSet, Is.EqualTo(receiverSet), "The receiver set stays, with the user's edits.");
-            Assert.That(device.receiverSet.activeSelf, Is.True);
-            Assert.That(device.receiverSet.tag, Is.EqualTo("Untagged"));
-            Assert.That(Platforms.HasQuestLeftovers(setup), Is.False);
-            Assert.That(CountReceivers(), Is.EqualTo(4));
-            Assert.That(UploadChecks.GetProblems(avatar.transform, false), Is.Empty);
-        }
-
-        [Test]
-        public void RemoveQuestSets_DeletesAQuestSetThatDoesntUpload()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-            Platforms.SetUploaded(device.receiverSet, true);
-            Platforms.SetUploaded(device.quest, false);
-            Assert.That(Platforms.UploadsQuestSet(setup), Is.False);
-
-            var removed = HapticsSetupActions.RemoveQuestSets(setup);
-
-            Assert.That(removed, Is.EqualTo(1));
-            Assert.That(device.quest == null, Is.True);
-            Assert.That(CountReceivers(), Is.EqualTo(4));
-        }
-
-        [Test]
-        public void RemoveQuestSets_LeavesOtherDevicesAlone()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            var receiverSet = device.receiverSet;
-
-            var removed = HapticsSetupActions.RemoveQuestSets(setup);
-
-            Assert.That(removed, Is.EqualTo(0));
-            Assert.That(device.receiverSet, Is.EqualTo(receiverSet));
-        }
-
-        [Test]
-        public void RemoveQuestSets_UndoBringsBackTheQuestSet()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-            var questId = device.quest.GetInstanceID();
-            Undo.IncrementCurrentGroup();
-            HapticsSetupActions.RemoveQuestSets(setup);
-
-            Undo.PerformUndo();
-
-            var restored = setup.FindDevice(definition);
-            Assert.That(restored.quest != null && restored.quest.GetInstanceID() == questId, Is.True);
-            AssertUploadsQuestSet(restored);
-        }
-
-        [Test]
-        public void RemoveQuestSets_TurnsOnAPcSetWhoseQuestSetIsGone()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-            Object.DestroyImmediate(device.quest);
-
-            var removed = HapticsSetupActions.RemoveQuestSets(setup);
-
-            Assert.That(removed, Is.EqualTo(1));
-            Assert.That(device.receiverSet.activeSelf, Is.True);
-            Assert.That(device.receiverSet.tag, Is.EqualTo("Untagged"));
-        }
-
-        [Test]
-        public void RemoveQuestSets_LeavesOutAnotherAvatarsObjects()
-        {
-            var other = CreateOtherAvatarWithDevice(out var pasted);
-            try
-            {
-                SelectQuestSet(pasted);
-
-                var removed = HapticsSetupActions.RemoveQuestSets(setup);
-
-                Assert.That(removed, Is.EqualTo(0));
-                AssertUploadsQuestSet(pasted);
-            }
-            finally
-            {
-                Object.DestroyImmediate(other);
-            }
         }
 
         [Test]
@@ -838,23 +725,6 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void RemoveQuestSets_OnAPrefabInstance_RecordsOverridesThatUndoReverts()
-        {
-            var device = HapticsSetupActions.AddDevice(setup, definition);
-            SelectQuestSet(device);
-            MakePrefabInstance();
-            Undo.IncrementCurrentGroup();
-
-            HapticsSetupActions.RemoveQuestSets(setup);
-
-            Assert.That(GetRemovedNames(), Is.EqualTo(new[] { "Quest" }));
-            Assert.That(GetOverrides(device.receiverSet), Is.EqualTo(new[] { "m_IsActive", "m_TagString" }));
-            Assert.That(GetOverrides(setup), Does.Contain("devices.Array.data[0].quest"));
-            Undo.PerformUndo();
-            Assert.That(PrefabUtility.HasPrefabInstanceAnyOverrides(avatar, false), Is.False);
-        }
-
-        [Test]
         public void SetMeshShown_OnAPrefabInstance_RecordsOverridesThatUndoReverts()
         {
             GiveDefinitionMeshes();
@@ -1002,15 +872,6 @@ namespace bHaptics.VRChatAvatar.Tests
             Platforms.SetUploaded(device.quest, true);
             device.parts.ForEach(part => Platforms.SetUploaded(part, false));
             device.questParts.ForEach(part => Platforms.SetUploaded(part, true));
-        }
-
-        /// Assert that device uploads its Quest set, active and untagged, and keeps the receiver set inactive and EditorOnly.
-        private static void AssertUploadsQuestSet(HapticDevice device)
-        {
-            Assert.That(device.quest.activeSelf, Is.True);
-            Assert.That(device.quest.tag, Is.EqualTo("Untagged"));
-            Assert.That(device.receiverSet.activeSelf, Is.False);
-            Assert.That(device.receiverSet.tag, Is.EqualTo("EditorOnly"));
         }
 
         /// Give the test definition its meshes, Unity's built-in cube and, as the low-poly one, its quad,

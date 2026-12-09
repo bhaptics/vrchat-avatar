@@ -4,11 +4,6 @@
     <bHaptics.VRChatAvatar.MessageBox name="not-on-root" message-type="Error" text="bHaptics Setup isn&apos;t on the avatar root, so devices can&apos;t be added. Move it to the object with the VRC Avatar Descriptor." />
     <ui:VisualElement name="body">
         <ui:VisualElement name="remove-top" />
-        <bHaptics.VRChatAvatar.MessageBox name="quest-leftovers" message-type="Warning">
-            <ui:VisualElement class="bh-buttons">
-                <ui:Button name="remove-quest" text="Remove Quest Receivers" />
-            </ui:VisualElement>
-        </bHaptics.VRChatAvatar.MessageBox>
         <bHaptics.VRChatAvatar.MessageBox name="upload-blocked" message-type="Error" />
         <bHaptics.VRChatAvatar.MessageBox name="legacy" message-type="Warning" text="Delete everything the legacy bHaptics package added, or bHaptics may malfunction:" class="bh-message--titled">
             <ui:Label name="legacy-receivers" class="bh-line" />

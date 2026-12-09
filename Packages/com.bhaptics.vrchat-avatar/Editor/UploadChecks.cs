@@ -60,7 +60,7 @@ namespace bHaptics.VRChatAvatar
             {
                 problems.Add(Create(ProblemKind.QuestSchema,
                     $"Quest (v2m) receivers would upload, and every platform uses the PC (v2) ones now: {Describe(quest.Select(receiver => receiver.name))}. "
-                    + "Click Remove Quest Receivers in bHaptics Setup for a device's. Delete the ones the legacy package added, and add those devices in bHaptics Setup."));
+                    + "Reset a device in bHaptics Setup to remove its own. Delete the ones the legacy package added, and add those devices in bHaptics Setup."));
             }
 
             if (isMobile)
