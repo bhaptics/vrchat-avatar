@@ -9,15 +9,23 @@ namespace bHaptics.VRChatAvatar
     /// for its indicator settings. Empty lists mean nothing to do.
     public class IndicatorPlan
     {
+        // Read from the avatar.
         public AnimatorController fx; // the slot's Animator Controller; null with fxUneditable false: Apply creates one
         public VRCExpressionParameters parameters; // the slot's asset; null: Apply copies VRChat's defaults
         public bool fxUneditable; // the slot holds an override controller: the FX is left alone
+        public int bitsBefore;
+
+        // What the avatar should hold. The writers work from these.
         public readonly List<IndicatorLayer> layers = new(); // every layer the FX should hold, in order
         public readonly List<string> bools = new(); // every synced Bool the parameters should hold, on both platforms
+
+        // How the FX layers differ. For display and ChangesFx only: a write puts every layer of ours in again.
         public readonly List<string> layersToAdd = new();
         public readonly List<string> layersToReplace = new(); // ours, but reading other parameters or bones
         public readonly List<string> layersToRemove = new();
         public readonly List<string> legacyLayersToRemove = new(); // the legacy package's, always removed
+
+        // How the parameters differ. The writers follow these.
         public readonly List<string> fxParametersToRemove = new();
         // Read by our layers but declared with another type: removed, then declared again.
         public readonly List<string> fxParametersToRetype = new();
@@ -28,10 +36,12 @@ namespace bHaptics.VRChatAvatar
         // The SDK refuses parameters without a menu, so adding Bools to an avatar without one copies VRChat's default
         // menu. That menu is empty: it replaces VRChat's default emotes.
         public bool copiesDefaultMenu;
-        public int bitsBefore;
         public int bitsAfter;
+
         public readonly List<string> blockers = new(); // why Apply refuses
 
+        // Layers to write and no Animator As Code to write them with.
+        public bool NeedsWriter => layers.Count > 0 && IndicatorApplier.LayerWriter == null;
         public bool ChangesFx => layersToAdd.Count > 0 || layersToReplace.Count > 0 || layersToRemove.Count > 0 || legacyLayersToRemove.Count > 0
             || fxParametersToRemove.Count > 0 || fxParametersToRetype.Count > 0;
         public bool ChangesParameters => boolsToAdd.Count > 0 || boolsToFix.Count > 0 || boolsToRemove.Count > 0;

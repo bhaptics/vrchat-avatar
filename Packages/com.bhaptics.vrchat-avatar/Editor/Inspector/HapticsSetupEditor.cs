@@ -233,7 +233,7 @@ namespace bHaptics.VRChatAvatar
                 return;
             }
 
-            var aacMissing = plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null;
+            var aacMissing = plan.NeedsWriter;
             var inBuild = buildTool != null;
 
             var bar = root.Q<ProgressBar>("bits-bar");

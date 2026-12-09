@@ -32,7 +32,7 @@ namespace bHaptics.VRChatAvatar
         /// Apply plan to setup's avatar. Undo puts the slots back; the copies stay on disk.
         internal static IndicatorPlan Apply(HapticsSetup setup, IndicatorPlan plan)
         {
-            if (plan.layers.Count > 0 && LayerWriter == null)
+            if (plan.NeedsWriter)
             {
                 plan.blockers.Add(AacMissing);
             }

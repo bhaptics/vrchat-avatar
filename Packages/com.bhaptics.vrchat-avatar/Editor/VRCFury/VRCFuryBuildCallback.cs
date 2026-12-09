@@ -56,7 +56,7 @@ namespace bHaptics.VRChatAvatar
                 return true;
             }
 
-            if (plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
+            if (plan.NeedsWriter)
             {
                 plan.blockers.Add(IndicatorApplier.AacMissing);
             }
