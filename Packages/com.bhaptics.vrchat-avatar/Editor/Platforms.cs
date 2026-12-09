@@ -63,8 +63,8 @@ namespace bHaptics.VRChatAvatar
         {
             return device.quest != null || device.questMeshObject != null
                 || device.questParts.Exists(part => part != null)
-                || (device.receiverSet != null && !IsUploaded(device.receiverSet))
-                || device.parts.Exists(part => part != null && !IsUploaded(part));
+                || (device.receiverSet != null && !IsOn(device.receiverSet))
+                || device.parts.Exists(part => part != null && !IsOn(part));
         }
 
         /// Returns true when some device of setup has Quest leftovers. Another avatar's objects are left out.
@@ -77,7 +77,7 @@ namespace bHaptics.VRChatAvatar
         public static bool UploadsQuestSet(HapticsSetup setup)
         {
             return setup.devices.Exists(device => setup.IsOnThisAvatar(device)
-                && ((device.quest != null && IsUploaded(device.quest)) || device.questParts.Exists(part => part != null && IsUploaded(part))));
+                && ((device.quest != null && IsOn(device.quest)) || device.questParts.Exists(part => part != null && IsOn(part))));
         }
 
         /// Activate target and clear its tag, or deactivate it and tag it EditorOnly so it never uploads.
@@ -94,7 +94,7 @@ namespace bHaptics.VRChatAvatar
         }
 
         /// The set's own state only; UploadChecks.IsUploaded also looks at its parents.
-        private static bool IsUploaded(GameObject set)
+        private static bool IsOn(GameObject set)
         {
             return set.activeSelf && !set.CompareTag(EditorOnly);
         }
