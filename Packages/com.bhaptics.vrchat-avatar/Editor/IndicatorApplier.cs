@@ -89,13 +89,13 @@ namespace bHaptics.VRChatAvatar
             var writeDefaults = GetWriteDefaults(fx);
             // The legacy package's clips carry a random key per avatar,
             // so they're known only by the layers that play them.
-            var legacyClips = new HashSet<Motion>(fx.layers.Where(l => l.name.StartsWith(IndicatorPlanner.LegacyLayerPrefix)).SelectMany(l => GetMotions(l.stateMachine)));
+            var legacyClips = new HashSet<Motion>(fx.layers.Where(l => l.name.StartsWith(IndicatorPlanner.LegacyLayerPrefix)).SelectMany(l => AnimatorGraph.GetMotions(l.stateMachine)));
             // RemoveLayer destroys through Undo, so one Ctrl+Z would half-revert the copy; drop the layers from the
             // list and their parts directly.
             var dropped = fx.layers.Where(l => IsOurs(l.name)).ToList();
             fx.layers = fx.layers.Where(l => !IsOurs(l.name)).ToArray();
             // A motion a kept layer still plays, such as a shared blend tree, stays.
-            var kept = new HashSet<Motion>(fx.layers.SelectMany(l => GetMotions(l.stateMachine)));
+            var kept = new HashSet<Motion>(fx.layers.SelectMany(l => AnimatorGraph.GetMotions(l.stateMachine)));
             foreach (var part in dropped.SelectMany(l => GetParts(l.stateMachine))
                          .Where(p => p != null && AssetDatabase.GetAssetPath(p) == path && !kept.Contains(p as Motion)).Distinct().ToList())
             {
@@ -131,58 +131,17 @@ namespace bHaptics.VRChatAvatar
         /// machines, states, transitions, behaviours and blend trees.
         private static IEnumerable<Object> GetParts(AnimatorStateMachine machine)
         {
-            if (machine == null)
-            {
-                yield break;
-            }
-
-            yield return machine;
-            foreach (var transition in machine.anyStateTransitions)
-            {
-                yield return transition;
-            }
-
-            foreach (var transition in machine.entryTransitions)
-            {
-                yield return transition;
-            }
-
-            foreach (var behaviour in machine.behaviours)
-            {
-                yield return behaviour;
-            }
-
-            foreach (var state in machine.states.Select(s => s.state).Where(s => s != null))
-            {
-                yield return state;
-                foreach (var transition in state.transitions)
-                {
-                    yield return transition;
-                }
-
-                foreach (var behaviour in state.behaviours)
-                {
-                    yield return behaviour;
-                }
-
-                foreach (var tree in Expand(state.motion).OfType<BlendTree>())
-                {
-                    yield return tree;
-                }
-            }
-
-            foreach (var child in machine.stateMachines)
-            {
-                foreach (var transition in machine.GetStateMachineTransitions(child.stateMachine))
-                {
-                    yield return transition;
-                }
-
-                foreach (var part in GetParts(child.stateMachine))
-                {
-                    yield return part;
-                }
-            }
+            var machines = AnimatorGraph.GetMachines(machine).ToList();
+            var states = AnimatorGraph.GetStates(machine).ToList();
+            return machines.Cast<Object>()
+                .Concat(machines.SelectMany(m => m.anyStateTransitions))
+                .Concat(machines.SelectMany(m => m.entryTransitions))
+                .Concat(machines.SelectMany(m => m.stateMachines.SelectMany(child => m.GetStateMachineTransitions(child.stateMachine))))
+                .Concat(machines.SelectMany(m => m.behaviours))
+                .Concat(states)
+                .Concat(states.SelectMany(s => s.transitions))
+                .Concat(states.SelectMany(s => s.behaviours))
+                .Concat(states.SelectMany(s => AnimatorGraph.Expand(s.motion).OfType<BlendTree>()));
         }
 
         /// Returns the Write Defaults most of the controller's own
@@ -217,7 +176,7 @@ namespace bHaptics.VRChatAvatar
         /// Remove the clips embedded in fx that are ours, or among legacyClips, and that nothing in fx plays any more.
         private static void RemoveUnusedClips(AnimatorController fx, HashSet<Motion> legacyClips)
         {
-            var used = new HashSet<Motion>(fx.layers.SelectMany(l => GetMotions(l.stateMachine)));
+            var used = new HashSet<Motion>(fx.layers.SelectMany(l => AnimatorGraph.GetMotions(l.stateMachine)));
             var path = AssetDatabase.GetAssetPath(fx);
             foreach (var clip in AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>()
                          .Where(c => (c.name.StartsWith(ClipPrefix) || legacyClips.Contains(c)) && !used.Contains(c)).ToList())
@@ -225,35 +184,6 @@ namespace bHaptics.VRChatAvatar
                 AssetDatabase.RemoveObjectFromAsset(clip);
                 Object.DestroyImmediate(clip, true);
             }
-        }
-
-        /// Get every motion machine plays, inside blend trees and sub-state
-        /// machines too; a broken layer's missing parts give none.
-        private static IEnumerable<Motion> GetMotions(AnimatorStateMachine machine)
-        {
-            if (machine == null)
-            {
-                return Enumerable.Empty<Motion>();
-            }
-
-            return machine.states.Where(s => s.state != null).SelectMany(s => Expand(s.state.motion))
-                .Concat(machine.stateMachines.SelectMany(m => GetMotions(m.stateMachine)));
-        }
-
-        private static IEnumerable<Motion> Expand(Motion motion)
-        {
-            if (motion == null)
-            {
-                return Enumerable.Empty<Motion>();
-            }
-
-            var tree = motion as BlendTree;
-            if (tree == null)
-            {
-                return new[] { motion };
-            }
-
-            return tree.children.SelectMany(c => Expand(c.motion)).Prepend(motion);
         }
 
         /// Copy the slot's parameters, or VRChat's defaults, and write our Bools into the copy.

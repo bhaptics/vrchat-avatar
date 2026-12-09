@@ -309,17 +309,18 @@ namespace bHaptics.VRChatAvatar
 
         private static void AddParametersUsedBy(AnimatorStateMachine machine, HashSet<string> names)
         {
-            if (machine == null)
-            {
-                return;
-            }
-
-            var states = machine.states.Select(s => s.state).Where(s => s != null).ToList();
-            var transitions = machine.anyStateTransitions.Cast<AnimatorTransitionBase>()
-                .Concat(machine.entryTransitions)
-                .Concat(machine.stateMachines.SelectMany(child => machine.GetStateMachineTransitions(child.stateMachine)))
+            var machines = AnimatorGraph.GetMachines(machine).ToList();
+            var states = AnimatorGraph.GetStates(machine).ToList();
+            var transitions = machines.SelectMany(m => m.anyStateTransitions.Cast<AnimatorTransitionBase>()
+                    .Concat(m.entryTransitions)
+                    .Concat(m.stateMachines.SelectMany(child => m.GetStateMachineTransitions(child.stateMachine))))
                 .Concat(states.SelectMany(s => s.transitions));
             names.UnionWith(transitions.Where(t => t != null).SelectMany(t => t.conditions).Select(c => c.parameter));
+            foreach (var current in machines)
+            {
+                AddDrivenParameters(current.behaviours, names);
+            }
+
             foreach (var state in states)
             {
                 if (state.speedParameterActive)
@@ -342,31 +343,13 @@ namespace bHaptics.VRChatAvatar
                     names.Add(state.timeParameter);
                 }
 
-                AddParametersUsedBy(state.motion, names);
                 AddDrivenParameters(state.behaviours, names);
-            }
-
-            AddDrivenParameters(machine.behaviours, names);
-            foreach (var child in machine.stateMachines)
-            {
-                AddParametersUsedBy(child.stateMachine, names);
-            }
-        }
-
-        private static void AddParametersUsedBy(Motion motion, HashSet<string> names)
-        {
-            var tree = motion as BlendTree;
-            if (tree == null)
-            {
-                return;
-            }
-
-            names.Add(tree.blendParameter);
-            names.Add(tree.blendParameterY);
-            foreach (var child in tree.children)
-            {
-                names.Add(child.directBlendParameter);
-                AddParametersUsedBy(child.motion, names);
+                foreach (var tree in AnimatorGraph.Expand(state.motion).OfType<BlendTree>())
+                {
+                    names.Add(tree.blendParameter);
+                    names.Add(tree.blendParameterY);
+                    names.UnionWith(tree.children.Select(c => c.directBlendParameter));
+                }
             }
         }
 
