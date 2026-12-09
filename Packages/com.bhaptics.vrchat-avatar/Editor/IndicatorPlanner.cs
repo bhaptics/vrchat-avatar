@@ -459,19 +459,32 @@ namespace bHaptics.VRChatAvatar
 
             var existing = source.parameters.Select(p => p.name).ToList();
             plan.boolsToAdd.AddRange(plan.bools.Where(name => !existing.Contains(name)));
-            // Ours are synced, or others never see the indicator, and unsaved, so a touch doesn't outlast the session.
-            plan.boolsToFix.AddRange(source.parameters
-                .Where(p => plan.bools.Contains(p.name) && (p.valueType != VRCExpressionParameters.ValueType.Bool || !p.networkSynced || p.saved))
-                .Select(p => p.name));
-            // A user's menu may read a bHaptics/ parameter of their
-            // own; the SDK refuses a menu whose parameter is gone.
-            plan.boolsToRemove.AddRange(existing.Where(name => Indicators.IsParameterName(name) && !plan.bools.Contains(name)));
+            // Each new Bool takes a bit; one fixed or removed gives back what it took, if it was synced.
+            var bitsChange = plan.boolsToAdd.Count;
+            foreach (var parameter in source.parameters)
+            {
+                var bits = parameter.networkSynced ? parameter.GetBitWidthByType() : 0;
+                if (plan.bools.Contains(parameter.name))
+                {
+                    // Ours are synced, or others never see the indicator, and unsaved, so a touch doesn't outlast the session.
+                    if (parameter.valueType != VRCExpressionParameters.ValueType.Bool || !parameter.networkSynced || parameter.saved)
+                    {
+                        plan.boolsToFix.Add(parameter.name);
+                        bitsChange += 1 - bits;
+                    }
+                }
+                else if (Indicators.IsParameterName(parameter.name))
+                {
+                    // A user's menu may read a bHaptics/ parameter of their
+                    // own; the SDK refuses a menu whose parameter is gone.
+                    plan.boolsToRemove.Add(parameter.name);
+                    bitsChange -= bits;
+                }
+            }
 
             var otherBits = CountOtherToolsBits(avatarRoot, existing);
             plan.bitsBefore = source.CalcTotalCost() + otherBits;
-            var removedBits = source.parameters.Where(p => plan.boolsToRemove.Contains(p.name) && p.networkSynced).Sum(p => p.GetBitWidthByType());
-            var fixedBits = source.parameters.Where(p => plan.boolsToFix.Contains(p.name)).Sum(p => 1 - (p.networkSynced ? p.GetBitWidthByType() : 0));
-            plan.bitsAfter = plan.bitsBefore + plan.boolsToAdd.Count - removedBits + fixedBits;
+            plan.bitsAfter = plan.bitsBefore + bitsChange;
             // Only bits Apply adds are refused: an avatar already past the limit can still have ours taken out.
             if (plan.bitsAfter > VRCExpressionParameters.MAX_PARAMETER_COST && plan.bitsAfter > plan.bitsBefore)
             {
