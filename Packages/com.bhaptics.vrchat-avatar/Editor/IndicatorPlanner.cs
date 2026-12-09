@@ -33,20 +33,20 @@ namespace bHaptics.VRChatAvatar
         /// across platforms by position.
         public static IndicatorPlan Plan(HapticsSetup setup)
         {
-            return Plan(setup, false, false);
+            return Plan(setup, Scope.Layers);
         }
 
         /// Plan the Bools without the layers. A build falls back to this when its layers can't be written, so the
         /// Bools keep their positions on both platforms and ours still come out of the FX.
         internal static IndicatorPlan PlanBoolsOnly(HapticsSetup setup)
         {
-            return Plan(setup, false, true);
+            return Plan(setup, Scope.BoolsOnly);
         }
 
         /// Plan taking every bHaptics layer, FX parameter and Bool out, as Remove bHaptics from Avatar does.
         public static IndicatorPlan PlanRemoval(HapticsSetup setup)
         {
-            return Plan(setup, true, false);
+            return Plan(setup, Scope.Nothing);
         }
 
         /// Returns the Modular Avatar Merge Animator that replaces the FX in the build, dropping our layers; null when
@@ -72,7 +72,10 @@ namespace bHaptics.VRChatAvatar
                 && !UploadChecks.IsEditorOnly(merge, avatarRoot));
         }
 
-        private static IndicatorPlan Plan(HapticsSetup setup, bool removing, bool boolsOnly)
+        // What the avatar should hold of ours: layers and Bools, the Bools alone, or nothing.
+        private enum Scope { Layers, BoolsOnly, Nothing }
+
+        private static IndicatorPlan Plan(HapticsSetup setup, Scope scope)
         {
             var plan = new IndicatorPlan();
             var descriptor = setup.GetComponent<VRCAvatarDescriptor>();
@@ -86,25 +89,24 @@ namespace bHaptics.VRChatAvatar
             plan.fx = slot as AnimatorController;
             // An override controller has no layers to copy: Apply refuses, Remove still cleans the parameters.
             plan.fxUneditable = slot != null && plan.fx == null;
-            if (plan.fxUneditable && !removing)
+            if (plan.fxUneditable && scope != Scope.Nothing)
             {
                 plan.blockers.Add("The FX slot holds an Animator Override Controller, which Apply can't edit. Use an Animator Controller there.");
             }
 
             plan.parameters = descriptor.customExpressions ? descriptor.expressionParameters : null;
 
-            var bools = plan.bools;
             foreach (var device in setup.devices)
             {
-                if (removing || !HasIndicator(setup, device))
+                if (scope == Scope.Nothing || !HasIndicator(setup, device))
                 {
                     continue;
                 }
 
                 // Without layers only the Bools are declared, and they come from the definition, not the indicator object.
-                if (boolsOnly)
+                if (scope == Scope.BoolsOnly)
                 {
-                    bools.AddRange(device.definition.nodes.Select(Indicators.GetParameterName));
+                    plan.bools.AddRange(device.definition.nodes.Select(Indicators.GetParameterName));
                     continue;
                 }
 
@@ -115,7 +117,7 @@ namespace bHaptics.VRChatAvatar
                     continue;
                 }
 
-                bools.AddRange(layers.Select(layer => layer.name));
+                plan.bools.AddRange(layers.Select(layer => layer.name));
                 plan.layers.AddRange(layers);
             }
 
@@ -130,7 +132,7 @@ namespace bHaptics.VRChatAvatar
                 PlanFx(plan);
             }
 
-            PlanBools(plan, bools, setup.transform);
+            PlanBools(plan, setup.transform);
             plan.copiesDefaultMenu = plan.boolsToAdd.Count > 0 && (!descriptor.customExpressions || descriptor.expressionsMenu == null);
             if (plan.copiesDefaultMenu && AssetDatabase.LoadAssetAtPath<VRCExpressionsMenu>(DefaultMenuPath) == null)
             {
@@ -460,13 +462,13 @@ namespace bHaptics.VRChatAvatar
             return plan.parameters != null ? plan.parameters : AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(DefaultParametersPath);
         }
 
-        private static void PlanBools(IndicatorPlan plan, List<string> bools, Transform avatarRoot)
+        private static void PlanBools(IndicatorPlan plan, Transform avatarRoot)
         {
             var source = GetSourceParameters(plan);
             // The defaults sit in the SDK's samples, which a later SDK may move.
             if (source == null)
             {
-                if (bools.Count > 0)
+                if (plan.bools.Count > 0)
                 {
                     plan.blockers.Add($"VRChat's default Expression Parameters aren't at {DefaultParametersPath}. Give the avatar Expression Parameters of its own.");
                 }
@@ -475,14 +477,14 @@ namespace bHaptics.VRChatAvatar
             }
 
             var existing = source.parameters.Select(p => p.name).ToList();
-            plan.boolsToAdd.AddRange(bools.Where(name => !existing.Contains(name)));
+            plan.boolsToAdd.AddRange(plan.bools.Where(name => !existing.Contains(name)));
             // Ours are synced, or others never see the indicator, and unsaved, so a touch doesn't outlast the session.
             plan.boolsToFix.AddRange(source.parameters
-                .Where(p => bools.Contains(p.name) && (p.valueType != VRCExpressionParameters.ValueType.Bool || !p.networkSynced || p.saved))
+                .Where(p => plan.bools.Contains(p.name) && (p.valueType != VRCExpressionParameters.ValueType.Bool || !p.networkSynced || p.saved))
                 .Select(p => p.name));
             // A user's menu may read a bHaptics/ parameter of their
             // own; the SDK refuses a menu whose parameter is gone.
-            plan.boolsToRemove.AddRange(existing.Where(name => Indicators.IsParameterName(name) && !bools.Contains(name)));
+            plan.boolsToRemove.AddRange(existing.Where(name => Indicators.IsParameterName(name) && !plan.bools.Contains(name)));
 
             var otherBits = CountOtherToolsBits(avatarRoot, existing);
             plan.bitsBefore = source.CalcTotalCost() + otherBits;
