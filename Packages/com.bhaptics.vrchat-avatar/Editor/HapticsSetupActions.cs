@@ -177,27 +177,11 @@ namespace bHaptics.VRChatAvatar
                 return false;
             }
 
-            var undoName = $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Mesh";
-            // One RecordObjects call for all targets: see the class comment.
-            var targets = new List<Object> { setup };
-            if (device.meshObject != null)
+            Change(setup, new Object[] { device.meshObject, device.questMeshObject }, $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Mesh", () =>
             {
-                targets.Add(device.meshObject);
-            }
-
-            if (device.questMeshObject != null)
-            {
-                targets.Add(device.questMeshObject);
-            }
-
-            Undo.RecordObjects(targets.ToArray(), undoName);
-            device.showMesh = shown;
-            DeviceBuilder.ApplyShowMesh(device);
-            foreach (var target in targets)
-            {
-                PrefabUtility.RecordPrefabInstancePropertyModifications(target);
-            }
-
+                device.showMesh = shown;
+                DeviceBuilder.ApplyShowMesh(device);
+            });
             Debug.Log($"[bHaptics] {(shown ? "Showed" : "Hid")} the {definition.displayName} mesh.", setup);
             return true;
         }
@@ -218,23 +202,13 @@ namespace bHaptics.VRChatAvatar
                 return false;
             }
 
-            var undoName = $"Set bHaptics {definition.displayName} Mesh Type";
-            // One RecordObjects call for all targets: see the class comment.
-            var targets = new List<Object> { setup };
-            if (device.meshObject != null)
+            var mesh = device.meshObject;
+            var targets = mesh != null ? new Object[] { mesh.GetComponent<MeshFilter>(), mesh.GetComponent<MeshRenderer>() } : new Object[0];
+            Change(setup, targets, $"Set bHaptics {definition.displayName} Mesh Type", () =>
             {
-                targets.Add(device.meshObject.GetComponent<MeshFilter>());
-                targets.Add(device.meshObject.GetComponent<MeshRenderer>());
-            }
-
-            Undo.RecordObjects(targets.ToArray(), undoName);
-            device.meshType = type;
-            DeviceBuilder.ApplyMeshType(device);
-            foreach (var target in targets)
-            {
-                PrefabUtility.RecordPrefabInstancePropertyModifications(target);
-            }
-
+                device.meshType = type;
+                DeviceBuilder.ApplyMeshType(device);
+            });
             Debug.Log($"[bHaptics] Set the {definition.displayName} mesh to {(type == MeshType.LowPoly ? "Low Poly" : "High Poly")}.", setup);
             return true;
         }
@@ -248,22 +222,11 @@ namespace bHaptics.VRChatAvatar
                 return false;
             }
 
-            var undoName = $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Indicator";
-            // One RecordObjects call for all targets: see the class comment.
-            var targets = new List<Object> { setup };
-            if (device.indicatorObject != null)
+            Change(setup, new Object[] { device.indicatorObject }, $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Indicator", () =>
             {
-                targets.Add(device.indicatorObject);
-            }
-
-            Undo.RecordObjects(targets.ToArray(), undoName);
-            device.showIndicator = shown;
-            DeviceBuilder.ApplyShowIndicator(device);
-            foreach (var target in targets)
-            {
-                PrefabUtility.RecordPrefabInstancePropertyModifications(target);
-            }
-
+                device.showIndicator = shown;
+                DeviceBuilder.ApplyShowIndicator(device);
+            });
             Debug.Log($"[bHaptics] {(shown ? "Showed" : "Hid")} the {definition.displayName} indicator.", setup);
             return true;
         }
@@ -297,6 +260,19 @@ namespace bHaptics.VRChatAvatar
             Undo.SetCurrentGroupName(undoName);
             Debug.Log($"[bHaptics] Removed bHaptics from {avatar.name}. Ctrl+Z brings it back{(copies ? $"; the copies made stay in {GeneratedAssets.Folder}" : "")}.", avatar);
             return true;
+        }
+
+        /// Record setup and the targets that still exist for Undo, make the change, and record it as prefab overrides.
+        /// One RecordObjects call for all of them, right before the write: see the class comment.
+        private static void Change(HapticsSetup setup, IEnumerable<Object> targets, string undoName, System.Action change)
+        {
+            var recorded = targets.Where(target => target != null).Prepend(setup).ToArray();
+            Undo.RecordObjects(recorded, undoName);
+            change();
+            foreach (var target in recorded)
+            {
+                PrefabUtility.RecordPrefabInstancePropertyModifications(target);
+            }
         }
 
         /// Get device's receiver sets and parts that still exist; the user may have deleted some.
