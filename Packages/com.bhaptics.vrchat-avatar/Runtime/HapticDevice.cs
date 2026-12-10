@@ -5,7 +5,6 @@ using UnityEngine.Serialization;
 
 namespace bHaptics.VRChatAvatar
 {
-    /// Which of a definition's meshes a device shows; a definition with one mesh shows it either way.
     public enum MeshType
     {
         HighPoly,

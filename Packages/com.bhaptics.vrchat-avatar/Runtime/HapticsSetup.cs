@@ -11,14 +11,11 @@ namespace bHaptics.VRChatAvatar
     {
         public List<HapticDevice> devices = new();
 
-        /// Find the device added with definition. Returns null when there's none.
         public HapticDevice FindDevice(DeviceDefinition definition)
         {
             return devices.Find(d => d.definition == definition);
         }
 
-        /// Returns false when device's root sits under another avatar, as
-        /// after Paste Component As New; a deleted root counts as here.
         public bool IsOnThisAvatar(HapticDevice device)
         {
             return device.deviceRoot == null || device.deviceRoot.IsChildOf(transform);

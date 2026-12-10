@@ -10,17 +10,12 @@ namespace bHaptics.VRChatAvatar
         public string productName;  // e.g. TactVisor
         public DeviceKind kind;
         public HumanBodyBones bone;
-        // Offset of the device root (the mesh's pivot) from its origin, in the device's axes and metres.
-        // DevicePlacements.GetOrigin picks the origin per kind.
         public Vector3 position;
         public Node[] nodes;
         public Mesh mesh;
         public Material material;
-        // One SkinnedMeshRenderer in mesh's space, with a bone per
-        // node named by Indicators.GetBoneName; empty: no indicator.
         public GameObject indicatorModel;
         public Material indicatorMaterial;
-        // A lighter mesh the user can pick as the device's Mesh Type; empty: mesh is the only one.
         public Mesh lowPolyMesh;
         public Material lowPolyMaterial;
 
