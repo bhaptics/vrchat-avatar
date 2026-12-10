@@ -153,9 +153,10 @@ Rules any design has to keep:
 - **Where data lives.** What is edited live (device roots etc.) is referenced from the setup
   component; fixed package files of one kind in large numbers (meshes etc.) are catalogued in
   ScriptableObjects.
-- **Prevent broken avatars.** The package is responsible for keeping v2m receivers out of
-  uploads, on every platform, and the Quest contact count within its limit (contract items 2 and
-  6), and blocks the upload when either check fails. It also blocks receivers whose address
+- **Prevent broken avatars.** The package is responsible for keeping v2m receivers and the
+  older schemas' receivers (`bOSC_v1_`, `bHapticsOSC_`) out of uploads, on every platform, and the
+  Quest contact count within its limit (contract items 2 and 6), and blocks the upload when a
+  check fails. It also blocks receivers whose address
   another tool renamed in the build (Modular Avatar appends `$<hash>`, VRCFury prefixes
   `VF_<n>_`), since the Players read only the contract addresses. Checks count only receivers that are active and not EditorOnly. The
   Quest contact count also counts inactive contacts, as VRChat does.

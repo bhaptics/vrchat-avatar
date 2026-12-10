@@ -5,7 +5,7 @@
     <ui:VisualElement name="body">
         <ui:VisualElement name="remove-top" />
         <bHaptics.VRChatAvatar.MessageBox name="upload-blocked" message-type="Error" />
-        <bHaptics.VRChatAvatar.MessageBox name="legacy" message-type="Warning" text="Delete everything the legacy bHaptics package added, or bHaptics may malfunction:" class="bh-message--titled">
+        <bHaptics.VRChatAvatar.MessageBox name="legacy" message-type="Warning" text="The legacy bHaptics package left these behind. If you can, remove everything bHaptics from the avatar and set it up again here:" class="bh-message--titled">
             <ui:Label name="legacy-receivers" class="bh-line" />
             <ui:Label name="legacy-fx" class="bh-line" />
             <ui:Label name="legacy-folder" class="bh-line" />

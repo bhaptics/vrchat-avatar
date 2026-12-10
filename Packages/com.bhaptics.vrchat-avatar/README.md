@@ -77,14 +77,16 @@ needs.
 ## Moving from the legacy package
 
 Avatars set up with the legacy package (1.x–2.x) need to be set up again. The inspector lists
-what the legacy package left behind; delete all of it, or bHaptics may malfunction. Delete the
+what the legacy package left behind. If you can, remove everything bHaptics from the avatar and
+set it up again; otherwise delete all of what is listed, or bHaptics may malfunction. Delete the
 receivers **Select Receivers** picks and the `Assets/bHapticsOSC` folder, then click **Apply
 Indicators** to take the legacy layers out of the FX; with NDMF, uploads leave them out. If the
 legacy guide had you import Animator As Code into `Assets`, delete that folder too unless another
 tool uses it.
 
-A Quest avatar from the legacy package is blocked from uploading until its receivers are deleted
-and the devices are added again in bHaptics Setup.
+An avatar is blocked from uploading while it carries the legacy package's Quest receivers or its
+older ones (`bOSC_v1_…` or `bHapticsOSC_…` parameters), until they are deleted and the devices are
+added again in bHaptics Setup.
 
 ## What Apply Indicators changes
 

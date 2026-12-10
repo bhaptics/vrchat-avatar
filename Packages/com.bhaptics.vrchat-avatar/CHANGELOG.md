@@ -18,8 +18,9 @@ to use this version.
   it.
 - **Apply Indicators**, which works on copies of the FX controller and Expression Parameters and
   never edits the originals.
-- Upload checks that stop an avatar the Player would misread: Quest (v2m) receivers, receivers
-  whose address another tool renamed, or more than 16 contacts on Quest.
+- Upload checks that stop an avatar the Player would misread: Quest (v2m) receivers, the legacy
+  package's older receivers (`bOSC_v1_…`, `bHapticsOSC_…`), receivers whose address another tool
+  renamed, or more than 16 contacts on Quest.
 - **Remove bHaptics from Avatar**, listing what it deletes first.
 - Warnings for what the legacy package left on the avatar and in the project.
 - With NDMF's Apply on Build on, uploads add the indicators to the avatar being built, so Apply
