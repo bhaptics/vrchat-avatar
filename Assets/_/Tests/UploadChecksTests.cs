@@ -62,6 +62,26 @@ namespace bHaptics.VRChatAvatar.Tests
             Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.QuestSchema }));
         }
 
+        [TestCase("bOSC_v1_Head_0")]
+        [TestCase("bHapticsOSC_Head_0")]
+        public void LegacyReceivers_BlockEitherUpload(string parameter)
+        {
+            AddReceiver(parameter, avatar.transform);
+
+            Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.LegacySchema }));
+            Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.LegacySchema }));
+        }
+
+        [Test]
+        public void LegacyReceiversNextToV2_BlockEitherUpload()
+        {
+            AddReceiver("bOSC/v2/Head/0/self", avatar.transform);
+            AddReceiver("bOSC_v1_Head_0", avatar.transform);
+
+            Assert.That(GetKinds(false), Is.EqualTo(new[] { UploadChecks.ProblemKind.LegacySchema }));
+            Assert.That(GetKinds(true), Is.EqualTo(new[] { UploadChecks.ProblemKind.LegacySchema }));
+        }
+
         [Test]
         public void InactiveAndEditorOnlyReceivers_DontCount()
         {
@@ -70,7 +90,9 @@ namespace bHaptics.VRChatAvatar.Tests
             editorOnly.transform.SetParent(avatar.transform, false);
             editorOnly.tag = "EditorOnly";
             AddReceiver("bOSC/v2m/Head/0/self", editorOnly.transform);
+            AddReceiver("bOSC_v1_Head_0", editorOnly.transform);
             AddReceiver("bOSC/v2m/Head/1/self", avatar.transform).gameObject.SetActive(false);
+            AddReceiver("bHapticsOSC_Head_1", avatar.transform).gameObject.SetActive(false);
 
             Assert.That(GetKinds(false), Is.Empty);
         }
@@ -115,6 +137,15 @@ namespace bHaptics.VRChatAvatar.Tests
             AddReceiver("bOSC/v2m/Head/0/self", avatar.transform);
 
             LogAssert.Expect(LogType.Error, new Regex(@"\[bHaptics\] Upload blocked: Quest \(v2m\) receivers would upload"));
+            Assert.That(new UploadCheckCallback().OnPreprocessAvatar(avatar), Is.False);
+        }
+
+        [Test]
+        public void TheCallback_StopsABuildWithLegacyReceivers()
+        {
+            AddReceiver("bOSC_v1_Head_0", avatar.transform);
+
+            LogAssert.Expect(LogType.Error, new Regex(@"\[bHaptics\] Upload blocked: Receivers from the legacy bHaptics package would upload"));
             Assert.That(new UploadCheckCallback().OnPreprocessAvatar(avatar), Is.False);
         }
 

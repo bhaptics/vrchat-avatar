@@ -18,6 +18,7 @@ namespace bHaptics.VRChatAvatar
         public enum ProblemKind
         {
             QuestSchema, // v2m receivers: discontinued, so an avatar carrying them is set up again before it uploads
+            LegacySchema, // bOSC_v1_ and bHapticsOSC_ receivers, which only the legacy package made
             TooManyContacts,
             Renamed, // shows in the build, after other tools ran
         }
@@ -42,7 +43,8 @@ namespace bHaptics.VRChatAvatar
                 .ToList();
             var renamed = uploaded.Where(receiver => IsRenamed(receiver.parameter)).ToList();
             var haptic = uploaded.Where(receiver => receiver.parameter.StartsWith(Contract.Prefix) && !renamed.Contains(receiver)).ToList();
-            if (haptic.Count == 0 && renamed.Count == 0)
+            var legacy = uploaded.Where(receiver => Contract.LegacyPrefixes.Any(receiver.parameter.StartsWith)).ToList();
+            if (haptic.Count == 0 && renamed.Count == 0 && legacy.Count == 0)
             {
                 return problems;
             }
@@ -61,6 +63,13 @@ namespace bHaptics.VRChatAvatar
                 problems.Add(Create(ProblemKind.QuestSchema,
                     $"Quest (v2m) receivers would upload, and every platform uses the PC (v2) ones now: {Describe(quest.Select(receiver => receiver.name))}. "
                     + "Reset a device in bHaptics Setup to remove its own. Delete the ones the legacy package added, and add those devices in bHaptics Setup."));
+            }
+
+            if (legacy.Count > 0)
+            {
+                problems.Add(Create(ProblemKind.LegacySchema,
+                    $"Receivers from the legacy bHaptics package would upload: {Describe(legacy.Select(receiver => receiver.name))}. "
+                    + "If you can, remove everything bHaptics from this avatar, then add the devices again in bHaptics Setup."));
             }
 
             if (isMobile)
