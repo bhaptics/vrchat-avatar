@@ -109,6 +109,11 @@ It lists what it will delete before it does anything.
 ## Known limitations
 
 - Gloves have no indicators.
+- Device models and indicators count toward the performance rank, and Quest's limits are low.
+  Each model shown is a mesh and a material slot; each device's indicators are a skinned mesh, a
+  material slot and a bone per indicator. A head, a vest and both arms with their models shown
+  make the avatar Very Poor on Quest by themselves, and so do their indicators. Receivers cost
+  nothing, so turn **Show Mesh** or **Show Indicator** off where the rank matters.
 - Device models and indicators use VRChat's Standard Lite shader on PC too, since the same
   materials upload to Quest. They take no shadows and only the main directional light lights them
   per pixel, so they look a little plainer than with Unity's Standard shader.
