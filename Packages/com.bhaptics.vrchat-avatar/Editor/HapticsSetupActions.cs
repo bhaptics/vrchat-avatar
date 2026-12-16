@@ -99,55 +99,16 @@ namespace bHaptics.VRChatAvatar
             // Only our sets go, wherever the user moved them; anything else under the Offset stays.
             DestroySetsAndParts(device);
 
-            // CreateReceiverSets writes device.pc, device.quest and the parts, so record setup first.
+            // BuildContents writes device.receiverSet, device.quest and the parts, so record setup first.
             Undo.RecordObject(setup, undoName);
-            DeviceBuilder.CreateReceiverSets(setup.transform, device);
-            DeviceBuilder.AddMeshes(device);
-            DeviceBuilder.AddIndicator(device);
+            DeviceBuilder.BuildContents(setup.transform, device);
 
-            Undo.RegisterCreatedObjectUndo(device.pc, undoName);
-            Undo.RegisterCreatedObjectUndo(device.quest, undoName);
+            Undo.RegisterCreatedObjectUndo(device.receiverSet, undoName);
             RegisterCreatedParts(device, undoName);
             PrefabUtility.RecordPrefabInstancePropertyModifications(setup);
 
             Debug.Log($"[bHaptics] Reset {definition.displayName}.", device.deviceRoot);
             return true;
-        }
-
-        /// Make every device upload the build target's receiver set, as a newly added one would.
-        /// Returns how many devices changed.
-        public static int SwitchReceiverSets(HapticsSetup setup)
-        {
-            if (!IsEditable(setup))
-            {
-                return 0;
-            }
-
-            var isMobile = Platforms.IsBuildTargetMobile();
-            var undoName = "Switch bHaptics Receivers";
-            var switched = 0;
-            foreach (var device in setup.devices)
-            {
-                // Another avatar's objects stay.
-                if (Platforms.MatchesPlatform(device, isMobile) || !setup.IsOnThisAvatar(device))
-                {
-                    continue;
-                }
-
-                // One RecordObjects call for all targets: see the class comment.
-                var sets = GetExistingSets(device);
-                Undo.RecordObjects(sets, undoName);
-                Platforms.SelectUploadedSet(device, isMobile);
-                foreach (var set in sets)
-                {
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(set);
-                }
-
-                switched++;
-            }
-
-            Debug.Log($"[bHaptics] Switched {switched} devices to the {(isMobile ? "Quest" : "PC")} receivers.", setup);
-            return switched;
         }
 
         /// Show or hide the device's meshes, recorded for Undo. Returns false when setup doesn't have the device.
@@ -159,28 +120,39 @@ namespace bHaptics.VRChatAvatar
                 return false;
             }
 
-            var undoName = $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Mesh";
-            // One RecordObjects call for all targets: see the class comment.
-            var targets = new List<Object> { setup };
-            if (device.pcMeshObject != null)
+            Change(setup, new Object[] { device.meshObject, device.questMeshObject }, $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Mesh", () =>
             {
-                targets.Add(device.pcMeshObject);
-            }
-
-            if (device.questMeshObject != null)
-            {
-                targets.Add(device.questMeshObject);
-            }
-
-            Undo.RecordObjects(targets.ToArray(), undoName);
-            device.showMesh = shown;
-            DeviceBuilder.ApplyShowMesh(device);
-            foreach (var target in targets)
-            {
-                PrefabUtility.RecordPrefabInstancePropertyModifications(target);
-            }
-
+                device.showMesh = shown;
+                DeviceBuilder.ApplyShowMesh(device);
+            });
             Debug.Log($"[bHaptics] {(shown ? "Showed" : "Hid")} the {definition.displayName} mesh.", setup);
+            return true;
+        }
+
+        /// Switch the device's mesh between its high-poly and low-poly one, in the same mesh object, recorded for
+        /// Undo. Returns false when setup doesn't have the device or its definition has only one mesh.
+        public static bool SetMeshType(HapticsSetup setup, DeviceDefinition definition, MeshType type)
+        {
+            var device = FindEditableDevice(setup, definition);
+            if (device == null)
+            {
+                return false;
+            }
+
+            if (definition.lowPolyMesh == null)
+            {
+                Debug.LogWarning($"[bHaptics] {definition.displayName} has only one mesh.", setup);
+                return false;
+            }
+
+            var mesh = device.meshObject;
+            var targets = mesh != null ? new Object[] { mesh.GetComponent<MeshFilter>(), mesh.GetComponent<MeshRenderer>() } : new Object[0];
+            Change(setup, targets, $"Set bHaptics {definition.displayName} Mesh Type", () =>
+            {
+                device.meshType = type;
+                DeviceBuilder.ApplyMeshType(device);
+            });
+            Debug.Log($"[bHaptics] Set the {definition.displayName} mesh to {(type == MeshType.LowPoly ? "Low Poly" : "High Poly")}.", setup);
             return true;
         }
 
@@ -193,22 +165,11 @@ namespace bHaptics.VRChatAvatar
                 return false;
             }
 
-            var undoName = $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Indicator";
-            // One RecordObjects call for all targets: see the class comment.
-            var targets = new List<Object> { setup };
-            if (device.pcIndicatorObject != null)
+            Change(setup, new Object[] { device.indicatorObject }, $"{(shown ? "Show" : "Hide")} bHaptics {definition.displayName} Indicator", () =>
             {
-                targets.Add(device.pcIndicatorObject);
-            }
-
-            Undo.RecordObjects(targets.ToArray(), undoName);
-            device.showIndicator = shown;
-            DeviceBuilder.ApplyShowIndicator(device);
-            foreach (var target in targets)
-            {
-                PrefabUtility.RecordPrefabInstancePropertyModifications(target);
-            }
-
+                device.showIndicator = shown;
+                DeviceBuilder.ApplyShowIndicator(device);
+            });
             Debug.Log($"[bHaptics] {(shown ? "Showed" : "Hid")} the {definition.displayName} indicator.", setup);
             return true;
         }
@@ -244,23 +205,17 @@ namespace bHaptics.VRChatAvatar
             return true;
         }
 
-        /// Get device's receiver sets and parts that still exist; the user may have deleted some.
-        private static GameObject[] GetExistingSets(HapticDevice device)
+        /// Record setup and the targets that still exist for Undo, make the change, and record it as prefab overrides.
+        /// One RecordObjects call for all of them, right before the write: see the class comment.
+        private static void Change(HapticsSetup setup, IEnumerable<Object> targets, string undoName, System.Action change)
         {
-            var sets = new List<GameObject>();
-            if (device.pc != null)
+            var recorded = targets.Where(target => target != null).Prepend(setup).ToArray();
+            Undo.RecordObjects(recorded, undoName);
+            change();
+            foreach (var target in recorded)
             {
-                sets.Add(device.pc);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(target);
             }
-
-            if (device.quest != null)
-            {
-                sets.Add(device.quest);
-            }
-
-            sets.AddRange(device.pcParts.FindAll(part => part != null));
-            sets.AddRange(device.questParts.FindAll(part => part != null));
-            return sets.ToArray();
         }
 
         /// Destroy device's objects that still exist, recorded for
@@ -275,11 +230,10 @@ namespace bHaptics.VRChatAvatar
             DestroySetsAndParts(device);
         }
 
-        /// Destroy device's receiver sets and parts that still exist, recorded for Undo. Parts sit under finger bones,
-        /// and the user may move a set anywhere, so both can be outside the device root.
+        /// Destroy device's receiver sets and parts that still exist, recorded for Undo.
         private static void DestroySetsAndParts(HapticDevice device)
         {
-            foreach (var target in GetExistingSets(device))
+            foreach (var target in DeviceBuilder.GetSetsAndParts(device))
             {
                 // One the user nested under another went with it.
                 if (target != null)
@@ -291,7 +245,7 @@ namespace bHaptics.VRChatAvatar
 
         private static void RegisterCreatedParts(HapticDevice device, string undoName)
         {
-            foreach (var part in device.pcParts.Concat(device.questParts))
+            foreach (var part in device.parts)
             {
                 Undo.RegisterCreatedObjectUndo(part, undoName);
             }

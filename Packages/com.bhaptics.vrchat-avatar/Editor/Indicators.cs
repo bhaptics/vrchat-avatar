@@ -2,14 +2,11 @@ using System.Text.RegularExpressions;
 
 namespace bHaptics.VRChatAvatar
 {
-    /// Names for the indicator of a PC node, one per node. A merged node
+    /// Names for the indicator of a node, one per node. A merged node
     /// takes its lowest contract number: VestFront 12+16 is VestFront_12.
     public static class Indicators
     {
-        /// The contract's device segments, as a regex alternation.
-        internal const string Segments = "Head|VestFront|VestBack|Forearm[LR]|Hand[LR]|Glove[LR]|Foot[LR]";
-
-        private static readonly Regex ParameterPattern = new Regex($@"^bHaptics/({Segments})/\d+$");
+        private static readonly Regex ParameterPattern = new Regex($@"^{IndicatorPlanner.Prefix}({Contract.Segments})/\d+$");
 
         /// Returns true for a name GetParameterName gives; other bHaptics/ parameters are the user's.
         internal static bool IsParameterName(string name)
@@ -28,7 +25,7 @@ namespace bHaptics.VRChatAvatar
         public static string GetParameterName(DeviceDefinition.Node node)
         {
             var (segment, number) = GetSegmentAndNumber(node);
-            return $"bHaptics/{segment}/{number}";
+            return $"{IndicatorPlanner.Prefix}{segment}/{number}";
         }
 
         // Addresses read bOSC/<schema>/<Segment>/<n>/<self|others>.

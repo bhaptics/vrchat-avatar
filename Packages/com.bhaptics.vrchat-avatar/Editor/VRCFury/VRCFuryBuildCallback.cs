@@ -10,8 +10,8 @@ using VRC.SDKBase.Editor.BuildPipeline;
 
 namespace bHaptics.VRChatAvatar
 {
-    /// Does to the avatar being built what Switch Receivers and Apply Indicators do, on an avatar VRCFury builds: it
-    /// selects the receiver sets, and hands the indicators to VRCFury as a Full Controller to merge. Saves nothing.
+    /// Does to the avatar being built what Apply Indicators does, on an avatar VRCFury builds: it hands the
+    /// indicators to VRCFury as a Full Controller to merge. Saves nothing.
     /// This assembly compiles only with VRCFury installed.
     internal class VRCFuryBuildCallback : IVRCSDKPreprocessAvatarCallback
     {
@@ -50,15 +50,13 @@ namespace bHaptics.VRChatAvatar
                 return true;
             }
 
-            var isMobile = Platforms.IsBuildTargetMobile();
-            var plan = IndicatorPlanner.Plan(setup, isMobile);
+            var plan = IndicatorPlanner.Plan(setup);
             if (Platforms.GetBuildTool(setup, plan) != Platforms.VRCFury)
             {
                 return true;
             }
 
-            Platforms.SelectUploadedSets(setup, isMobile);
-            if (plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
+            if (plan.NeedsWriter)
             {
                 plan.blockers.Add(IndicatorApplier.AacMissing);
             }
@@ -66,8 +64,8 @@ namespace bHaptics.VRChatAvatar
             if (plan.blockers.Count > 0)
             {
                 IndicatorApplier.LeaveOutIndicators(setup, string.Join(" ", plan.blockers));
-                // The Bools still go in as a Quest build declares them, so they keep their positions.
-                plan = IndicatorPlanner.PlanBoolsOnly(setup, isMobile);
+                // The Bools still go in, without layers, so they keep their positions.
+                plan = IndicatorPlanner.PlanBoolsOnly(setup);
             }
 
             if (plan.blockers.Count > 0 || plan.bools.Count == 0)
@@ -77,7 +75,7 @@ namespace bHaptics.VRChatAvatar
 
             var controller = FuryComponents.CreateFullController(avatarGameObject);
             // Global parameters keep their names; the Players read only the contract addresses.
-            controller.AddGlobalParam(IndicatorPlanner.ReceiverPrefix + "*");
+            controller.AddGlobalParam(Contract.Prefix + "*");
             controller.AddGlobalParam(IndicatorPlanner.Prefix + "*");
             controller.AddParams(CreateParameters(plan));
             if (plan.layers.Count > 0)

@@ -17,7 +17,7 @@ MonoBehaviour:
   kind: 5
   bone: 5
   position: {x: 0, y: 0, z: 0}
-  pc:
+  nodes:
   - name: Node 0
     position: {x: -0.039665934, y: -0.042087488, z: 0.101783894}
     rotation: {x: 82.439964, y: 1.1849492, z: 1.3525902}
@@ -90,8 +90,9 @@ MonoBehaviour:
       - Hand
       - Head
       - Torso
-  quest: []
-  pcMesh: {fileID: 0}
-  pcMaterial: {fileID: 0}
-  questMesh: {fileID: 0}
-  questMaterial: {fileID: 0}
+  mesh: {fileID: 0}
+  material: {fileID: 0}
+  indicatorModel: {fileID: 0}
+  indicatorMaterial: {fileID: 0}
+  lowPolyMesh: {fileID: 0}
+  lowPolyMaterial: {fileID: 0}

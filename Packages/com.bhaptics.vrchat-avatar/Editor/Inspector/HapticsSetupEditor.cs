@@ -30,7 +30,7 @@ namespace bHaptics.VRChatAvatar
         private HapticsSetup setup;
         private VisualElement root;
         private bool removeOpen;
-        private string buildTool; // the tool whose upload does Switch Receivers' and Apply's work; null when the user does
+        private string buildTool; // the tool whose upload does Apply's work; null when the user does
 
         private DeviceDefinition[] Definitions => catalog.definitions;
 
@@ -44,13 +44,6 @@ namespace bHaptics.VRChatAvatar
 
             var addDevice = root.Q<Button>("add-device");
             addDevice.clicked += () => ShowAddMenu(addDevice);
-
-            // Show the result at once rather than wait for an event that active and tag changes may not send.
-            root.Q<Button>("switch-receivers").clicked += () =>
-            {
-                HapticsSetupActions.SwitchReceiverSets(setup);
-                ShowPlatform();
-            };
 
             FillIndicators();
             FillRemove();
@@ -70,7 +63,7 @@ namespace bHaptics.VRChatAvatar
             EditorApplication.hierarchyChanged += Refresh;
             // An undone Apply changes only the descriptor and assets, which hierarchyChanged doesn't report.
             Undo.undoRedoPerformed += Refresh;
-            Platforms.BuildSelectsSetsChanged += Refresh;
+            Platforms.NdmfBuildsChanged += Refresh;
             RemoveRequested += OnRemoveRequested;
         }
 
@@ -78,7 +71,7 @@ namespace bHaptics.VRChatAvatar
         {
             EditorApplication.hierarchyChanged -= Refresh;
             Undo.undoRedoPerformed -= Refresh;
-            Platforms.BuildSelectsSetsChanged -= Refresh;
+            Platforms.NdmfBuildsChanged -= Refresh;
             RemoveRequested -= OnRemoveRequested;
         }
 
@@ -97,11 +90,10 @@ namespace bHaptics.VRChatAvatar
             }
 
             // One plan for the build target serves the legacy warning and the Indicator Apply section.
-            var plan = IndicatorPlanner.Plan(setup, Platforms.IsBuildTargetMobile());
+            var plan = IndicatorPlanner.Plan(setup);
             buildTool = Platforms.GetBuildTool(setup, plan);
             ShowSetupMessages();
-            ShowPlatform();
-            ShowUploadProblems(plan);
+            ShowUploadProblems();
             ShowLegacy(plan);
             SyncRows();
             ShowAddDevice();
@@ -112,55 +104,25 @@ namespace bHaptics.VRChatAvatar
             }
         }
 
-        /// The button opens the deletion list below it, the ⋮ item at the top; Remove carries it out.
-        private void FillRemove()
+        /// Show what keeps this setup from working as usual: a prefab
+        /// asset, a setup off the avatar root, a rig that isn't Humanoid.
+        private void ShowSetupMessages()
         {
-            Show("remove-confirm", false);
-            root.Q<Button>("remove-setup").clicked += () => OpenRemove("remove-bottom");
-            root.Q<Button>("remove-cancel").clicked += () =>
-            {
-                removeOpen = false;
-                Show("remove-confirm", false);
-            };
-            root.Q<Button>("remove-confirmed").clicked += () => HapticsSetupActions.RemoveSetup(setup);
+            var isAsset = EditorUtility.IsPersistent(setup);
+            var onRoot = Placement.IsAvatarRoot(setup.transform);
+            Show("prefab-asset", isAsset);
+            Show("not-on-root", !isAsset && !onRoot);
+            Show("not-humanoid", onRoot && !Placement.IsHumanoid(setup.transform));
+            // The actions refuse a prefab asset, so nothing in the body could act on it.
+            root.Q("body").SetEnabled(!isAsset);
         }
 
-        private void OnRemoveRequested(HapticsSetup requested)
+        /// Show what blocks the upload, one line each, as the build callback would report it.
+        private void ShowUploadProblems()
         {
-            if (requested == setup)
-            {
-                OpenRemove("remove-top");
-            }
-        }
-
-        /// Show the deletion list in the container called place, where the request came from.
-        private void OpenRemove(string place)
-        {
-            root.Q(place).Add(root.Q("remove-confirm"));
-            removeOpen = true;
-            FillRemoveLines();
-            Show("remove-confirm", true);
-        }
-
-        /// List what Remove deletes: the device objects and the
-        /// component, then the slot changes the way Apply lists them.
-        private void FillRemoveLines()
-        {
-            var lines = root.Q("remove-lines");
-            lines.Clear();
-            var devices = setup.devices.Where(d => d.definition != null && d.deviceRoot != null && setup.IsOnThisAvatar(d)).Select(d => d.definition.displayName).ToList();
-            if (devices.Count > 0)
-            {
-                AddLine(lines, $"Delete the device objects: {string.Join(", ", devices)}");
-            }
-
-            AddLine(lines, "Remove bHaptics Setup");
-            var plan = IndicatorPlanner.PlanRemoval(setup);
-            // Without a descriptor there are no slots to change.
-            if (plan.blockers.Count == 0)
-            {
-                AddPlanLines(lines, plan);
-            }
+            var lines = UploadChecks.GetProblems(setup.transform, Platforms.IsBuildTargetMobile()).Select(problem => problem.message).ToList();
+            Show("upload-blocked", lines.Count > 0);
+            root.Q<MessageBox>("upload-blocked").text = "Uploads are blocked: " + string.Join("\n", lines);
         }
 
         /// Wire the legacy warning's button: it selects the receivers to delete, and deletes nothing itself.
@@ -190,6 +152,68 @@ namespace bHaptics.VRChatAvatar
             Show("legacy-folder", folder != null);
             root.Q<Label>("legacy-folder").text = $"• {folder} is still in the project. Delete it.";
             Show("legacy-buttons", receivers > 0);
+        }
+
+        /// Rows are kept across refreshes, so a field in use survives.
+        private void SyncRows()
+        {
+            var list = root.Q("device-list");
+            var openId = SessionState.GetInt(OpenRowKey, 0);
+            // Catalog order, not the order they were added; devices the catalog doesn't list go last.
+            // An entry whose definition asset is gone gets no row: a row is keyed and titled by its definition.
+            var devices = setup.devices.Where(d => d.definition != null).OrderBy(d => GetCatalogIndex(d.definition)).ToList();
+            for (var i = 0; i < devices.Count; i++)
+            {
+                var definition = devices[i].definition;
+                if (!rows.TryGetValue(definition, out var row))
+                {
+                    row = new DeviceRow(deviceRowTree, setup, definition, isOpen => SetOpenRow(isOpen ? definition : null));
+                    rows.Add(definition, row);
+                }
+
+                // Moving an element detaches it, which drops its pointer capture; move only when out of place.
+                if (list.IndexOf(row) != i)
+                {
+                    list.Insert(i, row);
+                }
+
+                row.SetOpen(definition.GetInstanceID() == openId);
+                row.Refresh();
+            }
+
+            foreach (var definition in new List<DeviceDefinition>(rows.Keys))
+            {
+                if (setup.FindDevice(definition) == null)
+                {
+                    rows[definition].RemoveFromHierarchy();
+                    rows.Remove(definition);
+                }
+            }
+        }
+
+        /// Enable Add Device while a device can be added; disabled, its tooltip says why.
+        private void ShowAddDevice()
+        {
+            var blocker = FindAddDeviceBlocker();
+            var addDevice = root.Q<Button>("add-device");
+            addDevice.SetEnabled(blocker == null);
+            addDevice.tooltip = blocker ?? "";
+        }
+
+        /// Returns why no device can be added now, or null when one can.
+        private string FindAddDeviceBlocker()
+        {
+            if (!Placement.IsAvatarRoot(setup.transform))
+            {
+                return "Put bHaptics Setup on the avatar root to add devices.";
+            }
+
+            if (GetMissingDefinitions().Count == 0)
+            {
+                return "Every device is already on this avatar.";
+            }
+
+            return null;
         }
 
         private void FillIndicators()
@@ -233,8 +257,7 @@ namespace bHaptics.VRChatAvatar
                 return;
             }
 
-            var isMobile = Platforms.IsBuildTargetMobile();
-            var aacMissing = plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null;
+            var aacMissing = plan.NeedsWriter;
             var inBuild = buildTool != null;
 
             var bar = root.Q<ProgressBar>("bits-bar");
@@ -244,7 +267,6 @@ namespace bHaptics.VRChatAvatar
             Show("ndmf-indicators", inBuild);
             root.Q<MessageBox>("ndmf-indicators").text = $"{buildTool} adds the indicators in the upload, so you don't have to apply them.";
             Show("indicators-lit", !inBuild && plan.LeavesIndicatorsLit);
-            Show("quest-indicators", isMobile && plan.bools.Count > 0);
             Show("aac-missing", aacMissing);
             root.Q<ObjectField>("fx").SetValueWithoutNotify(plan.fx);
             root.Q<ObjectField>("parameters").SetValueWithoutNotify(plan.parameters);
@@ -358,146 +380,55 @@ namespace bHaptics.VRChatAvatar
             lines.Add(line);
         }
 
-        /// Show what keeps this setup from working as usual: a prefab
-        /// asset, a setup off the avatar root, a rig that isn't Humanoid.
-        private void ShowSetupMessages()
+        /// The button opens the deletion list below it, the ⋮ item at the top; Remove carries it out.
+        private void FillRemove()
         {
-            var isAsset = EditorUtility.IsPersistent(setup);
-            var onRoot = Placement.IsAvatarRoot(setup.transform);
-            Show("prefab-asset", isAsset);
-            Show("not-on-root", !isAsset && !onRoot);
-            Show("not-humanoid", onRoot && !Placement.IsHumanoid(setup.transform));
-            // The actions refuse a prefab asset, so nothing in the body could act on it.
-            root.Q("body").SetEnabled(!isAsset);
+            Show("remove-confirm", false);
+            root.Q<Button>("remove-setup").clicked += () => OpenRemove("remove-bottom");
+            root.Q<Button>("remove-cancel").clicked += () =>
+            {
+                removeOpen = false;
+                Show("remove-confirm", false);
+            };
+            root.Q<Button>("remove-confirmed").clicked += () => HapticsSetupActions.RemoveSetup(setup);
         }
 
-        /// Show the build target's schema, and a message with a switch when a device uploads the other platform's set: an
-        /// error, or a note when NDMF selects the sets in the build.
-        private void ShowPlatform()
+        private void OnRemoveRequested(HapticsSetup requested)
         {
-            var isMobile = Platforms.IsBuildTargetMobile();
-            var target = GetBuildTargetName();
-            root.Q<InfoField>("build-target").text = isMobile ? $"{target} · Quest schema (v2m)" : $"{target} · PC schema (v2)";
-
-            Show("platform-mismatch", Platforms.HasMismatch(setup, isMobile));
-            var mismatch = root.Q<MessageBox>("platform-mismatch");
-            var setFor = isMobile ? "PC" : "Quest";
-            if (buildTool != null)
+            if (requested == setup)
             {
-                mismatch.messageType = HelpBoxMessageType.Info;
-                mismatch.text = $"Receivers are set up for {setFor}, but the build target is {target}. {buildTool} switches them in the upload, so you don't have to.";
-                return;
-            }
-
-            mismatch.messageType = HelpBoxMessageType.Error;
-            mismatch.text = $"Receivers are set up for {setFor}, but the build target is {target}, so the upload would carry the wrong schema. Uploads are blocked until you switch them.";
-        }
-
-        /// Show what blocks the upload, one line each, as the build callback would report it; a set mismatch is left to
-        /// its own message and its switch, or, under NDMF, to the build.
-        private void ShowUploadProblems(IndicatorPlan plan)
-        {
-            var isMobile = Platforms.IsBuildTargetMobile();
-            List<UploadChecks.Problem> problems;
-            if (buildTool != null)
-            {
-                // The build rebuilds the FX for the build target wherever Apply could edit it, even when it leaves
-                // the indicators out.
-                var rebuildsFx = !plan.fxUneditable;
-                problems = UploadChecks.GetProblemsAfterSelecting(setup, isMobile)
-                    .Where(problem => !(rebuildsFx && problem.kind == UploadChecks.ProblemKind.FxSchema))
-                    .ToList();
-            }
-            else
-            {
-                var mismatch = Platforms.HasMismatch(setup, isMobile);
-                problems = UploadChecks.GetProblems(setup.transform, isMobile)
-                    .Where(problem => !(mismatch && problem.kind == UploadChecks.ProblemKind.WrongSchema))
-                    .ToList();
-            }
-
-            var lines = problems.Select(problem => problem.message).ToList();
-            Show("upload-blocked", lines.Count > 0);
-            root.Q<MessageBox>("upload-blocked").text = "Uploads are blocked: " + string.Join("\n", lines);
-        }
-
-        /// Returns the build target's name as Build Settings shows it, for the platforms VRChat builds.
-        private static string GetBuildTargetName()
-        {
-            switch (EditorUserBuildSettings.activeBuildTarget)
-            {
-                case BuildTarget.Android:
-                    return "Android";
-                case BuildTarget.iOS:
-                    return "iOS";
-                case BuildTarget.StandaloneWindows:
-                case BuildTarget.StandaloneWindows64:
-                    return "Windows";
-                default:
-                    return EditorUserBuildSettings.activeBuildTarget.ToString();
+                OpenRemove("remove-top");
             }
         }
 
-        /// Rows are kept across refreshes, so a field in use survives.
-        private void SyncRows()
+        /// Show the deletion list in the container called place, where the request came from.
+        private void OpenRemove(string place)
         {
-            var list = root.Q("device-list");
-            var openId = SessionState.GetInt(OpenRowKey, 0);
-            // Catalog order, not the order they were added; devices the catalog doesn't list go last.
-            // An entry whose definition asset is gone gets no row: a row is keyed and titled by its definition.
-            var devices = setup.devices.Where(d => d.definition != null).OrderBy(d => GetCatalogIndex(d.definition)).ToList();
-            for (var i = 0; i < devices.Count; i++)
-            {
-                var definition = devices[i].definition;
-                if (!rows.TryGetValue(definition, out var row))
-                {
-                    row = new DeviceRow(deviceRowTree, setup, definition, isOpen => SetOpenRow(isOpen ? definition : null));
-                    rows.Add(definition, row);
-                }
-
-                // Moving an element detaches it, which drops its pointer capture; move only when out of place.
-                if (list.IndexOf(row) != i)
-                {
-                    list.Insert(i, row);
-                }
-
-                row.SetOpen(definition.GetInstanceID() == openId);
-                row.Refresh();
-            }
-
-            foreach (var definition in new List<DeviceDefinition>(rows.Keys))
-            {
-                if (setup.FindDevice(definition) == null)
-                {
-                    rows[definition].RemoveFromHierarchy();
-                    rows.Remove(definition);
-                }
-            }
+            root.Q(place).Add(root.Q("remove-confirm"));
+            removeOpen = true;
+            FillRemoveLines();
+            Show("remove-confirm", true);
         }
 
-        /// Enable Add Device while a device can be added; disabled, its tooltip says why.
-        private void ShowAddDevice()
+        /// List what Remove deletes: the device objects and the
+        /// component, then the slot changes the way Apply lists them.
+        private void FillRemoveLines()
         {
-            var blocker = FindAddDeviceBlocker();
-            var addDevice = root.Q<Button>("add-device");
-            addDevice.SetEnabled(blocker == null);
-            addDevice.tooltip = blocker ?? "";
-        }
-
-        /// Returns why no device can be added now, or null when one can.
-        private string FindAddDeviceBlocker()
-        {
-            if (!Placement.IsAvatarRoot(setup.transform))
+            var lines = root.Q("remove-lines");
+            lines.Clear();
+            var devices = setup.devices.Where(d => d.definition != null && d.deviceRoot != null && setup.IsOnThisAvatar(d)).Select(d => d.definition.displayName).ToList();
+            if (devices.Count > 0)
             {
-                return "Put bHaptics Setup on the avatar root to add devices.";
+                AddLine(lines, $"Delete the device objects: {string.Join(", ", devices)}");
             }
 
-            if (GetMissingDefinitions().Count == 0)
+            AddLine(lines, "Remove bHaptics Setup");
+            var plan = IndicatorPlanner.PlanRemoval(setup);
+            // Without a descriptor there are no slots to change.
+            if (plan.blockers.Count == 0)
             {
-                return "Every device is already on this avatar.";
+                AddPlanLines(lines, plan);
             }
-
-            return null;
         }
 
         private void Show(string name, bool visible)

@@ -13,10 +13,9 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             var definition = ScriptableObject.CreateInstance<DeviceDefinition>();
             definition.displayName = "Test";
-            definition.pc = new[] { CreateNode("Node 0", "bOSC/v2/Head/0"), CreateNode("Node 1", "bOSC/v2/Head/1") };
-            definition.quest = new[] { CreateNode("Node 0", "bOSC/v2m/Head/0") };
+            definition.nodes = new[] { CreateNode("Node 0", "bOSC/v2/Head/0"), CreateNode("Node 1", "bOSC/v2/Head/1") };
             // The builder and the planner read only the model's bones; Head_0 and Head_1 are among the Head model's four.
-            definition.pcIndicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
+            definition.indicatorModel = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.bhaptics.vrchat-avatar/Runtime/Meshes/Indicators/HeadIndicator.prefab");
             return definition;
         }
 

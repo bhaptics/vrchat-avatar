@@ -28,6 +28,7 @@ namespace bHaptics.VRChatAvatar
             FillScale();
             FillScaleLock();
             FillShowMesh();
+            FillMeshType();
             FillShowIndicator();
             FillReset();
         }
@@ -70,10 +71,15 @@ namespace bHaptics.VRChatAvatar
 
             this.Q<Toggle>("show-mesh").SetValueWithoutNotify(device.showMesh);
             // A definition without meshes has nothing to show.
-            Show("show-mesh", !broken && (Definition.pcMesh != null || Definition.questMesh != null));
+            Show("show-mesh", !broken && Definition.mesh != null);
+
+            var meshType = this.Q<DropdownField>("mesh-type");
+            meshType.SetValueWithoutNotify(meshType.choices[(int)device.meshType]);
+            // Only a definition with two meshes has a choice to make.
+            Show("mesh-type", !broken && Definition.lowPolyMesh != null);
 
             this.Q<Toggle>("show-indicator").SetValueWithoutNotify(device.showIndicator);
-            Show("show-indicator", !broken && Definition.pcIndicatorModel != null);
+            Show("show-indicator", !broken && Definition.indicatorModel != null);
         }
 
         private void FillHeader(Action<bool> onToggle)
@@ -172,11 +178,18 @@ namespace bHaptics.VRChatAvatar
             this.Q<Toggle>("show-mesh").RegisterValueChangedCallback(e => HapticsSetupActions.SetMeshShown(setup, Definition, e.newValue));
         }
 
-        /// The toggle's text, right of the box, counts the synced bits the indicator takes, one per PC node.
+        /// The choices are in MeshType's order, so the index is the value.
+        private void FillMeshType()
+        {
+            var meshType = this.Q<DropdownField>("mesh-type");
+            meshType.RegisterValueChangedCallback(_ => HapticsSetupActions.SetMeshType(setup, Definition, (MeshType)meshType.index));
+        }
+
+        /// The toggle's text, right of the box, counts the synced bits the indicator takes, one per node.
         private void FillShowIndicator()
         {
             var toggle = this.Q<Toggle>("show-indicator");
-            toggle.text = $"{Definition.pc.Length} synced bits";
+            toggle.text = $"{Definition.nodes.Length} synced bits";
             toggle.RegisterValueChangedCallback(e => HapticsSetupActions.SetIndicatorShown(setup, Definition, e.newValue));
         }
 

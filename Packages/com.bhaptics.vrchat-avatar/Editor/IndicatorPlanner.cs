@@ -14,11 +14,10 @@ namespace bHaptics.VRChatAvatar
     {
         internal const string Prefix = "bHaptics/"; // our layers and synced Bools
         internal const string IsLocal = "IsLocal";
-        internal const string ReceiverPrefix = "bOSC/";
         internal const string LegacyLayerPrefix = "bHapticsOSC__"; // the legacy package's indicator layers
         internal const string NotOnRoot = "Put bHaptics Setup on the avatar root, next to its VRC Avatar Descriptor.";
         // Prefixes of parameters ours to clean: the contract, our Bools, and legacy schemas the Players must not see.
-        private static readonly string[] OwnedPrefixes = { ReceiverPrefix, Prefix, "bOSC_v1_", "bHapticsOSC_" };
+        private static readonly string[] OwnedPrefixes = new[] { Contract.Prefix, Prefix }.Concat(Contract.LegacyPrefixes).ToArray();
         // VRChat's default expressions, which an avatar without its own uses; Apply starts from copies of them.
         internal const string DefaultParametersPath = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Expressions Menu/DefaultExpressionParameters.asset";
         internal const string DefaultMenuPath = "Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Expressions Menu/DefaultExpressionsMenu.asset";
@@ -29,24 +28,24 @@ namespace bHaptics.VRChatAvatar
         /// such as Modular Avatar, report for the avatar. They count toward the same 256 bits as ours.
         internal static System.Func<Transform, IEnumerable<(string name, int bits)>> OtherToolsParameters;
 
-        /// Plan Apply for setup on PC or Quest. Quest gets no layers but declares the same Bools, since VRChat matches
-        /// synced parameters across platforms by position.
-        public static IndicatorPlan Plan(HapticsSetup setup, bool isMobile)
+        /// Plan Apply for setup. Every platform gets the same layers and Bools; VRChat matches synced parameters
+        /// across platforms by position.
+        public static IndicatorPlan Plan(HapticsSetup setup)
         {
-            return Plan(setup, isMobile, false, false);
+            return Plan(setup, Scope.Layers);
         }
 
-        /// Plan the Bools without the layers, as every Quest build does. A build falls back to this when its layers
-        /// can't be written, so the Bools keep their positions on both platforms and ours still come out of the FX.
-        internal static IndicatorPlan PlanBoolsOnly(HapticsSetup setup, bool isMobile)
+        /// Plan the Bools without the layers. A build falls back to this when its layers can't be written, so the
+        /// Bools keep their positions on both platforms and ours still come out of the FX.
+        internal static IndicatorPlan PlanBoolsOnly(HapticsSetup setup)
         {
-            return Plan(setup, isMobile, false, true);
+            return Plan(setup, Scope.BoolsOnly);
         }
 
         /// Plan taking every bHaptics layer, FX parameter and Bool out, as Remove bHaptics from Avatar does.
         public static IndicatorPlan PlanRemoval(HapticsSetup setup)
         {
-            return Plan(setup, Platforms.IsBuildTargetMobile(), true, false);
+            return Plan(setup, Scope.Nothing);
         }
 
         /// Returns the Modular Avatar Merge Animator that replaces the FX in the build, dropping our layers; null when
@@ -72,7 +71,10 @@ namespace bHaptics.VRChatAvatar
                 && !UploadChecks.IsEditorOnly(merge, avatarRoot));
         }
 
-        private static IndicatorPlan Plan(HapticsSetup setup, bool isMobile, bool removing, bool boolsOnly)
+        // What the avatar should hold of ours: layers and Bools, the Bools alone, or nothing.
+        private enum Scope { Layers, BoolsOnly, Nothing }
+
+        private static IndicatorPlan Plan(HapticsSetup setup, Scope scope)
         {
             var plan = new IndicatorPlan();
             var descriptor = setup.GetComponent<VRCAvatarDescriptor>();
@@ -86,25 +88,24 @@ namespace bHaptics.VRChatAvatar
             plan.fx = slot as AnimatorController;
             // An override controller has no layers to copy: Apply refuses, Remove still cleans the parameters.
             plan.fxUneditable = slot != null && plan.fx == null;
-            if (plan.fxUneditable && !removing)
+            if (plan.fxUneditable && scope != Scope.Nothing)
             {
                 plan.blockers.Add("The FX slot holds an Animator Override Controller, which Apply can't edit. Use an Animator Controller there.");
             }
 
             plan.parameters = descriptor.customExpressions ? descriptor.expressionParameters : null;
 
-            var bools = plan.bools;
             foreach (var device in setup.devices)
             {
-                if (removing || !HasIndicator(setup, device))
+                if (scope == Scope.Nothing || !HasIndicator(setup, device))
                 {
                     continue;
                 }
 
-                // Without layers only the Bools are declared, and they come from the definition, not the PC indicator.
-                if (isMobile || boolsOnly)
+                // Without layers only the Bools are declared, and they come from the definition, not the indicator object.
+                if (scope == Scope.BoolsOnly)
                 {
-                    bools.AddRange(device.definition.pc.Select(Indicators.GetParameterName));
+                    plan.bools.AddRange(device.definition.nodes.Select(Indicators.GetParameterName));
                     continue;
                 }
 
@@ -115,7 +116,7 @@ namespace bHaptics.VRChatAvatar
                     continue;
                 }
 
-                bools.AddRange(layers.Select(layer => layer.name));
+                plan.bools.AddRange(layers.Select(layer => layer.name));
                 plan.layers.AddRange(layers);
             }
 
@@ -127,10 +128,10 @@ namespace bHaptics.VRChatAvatar
 
             if (!plan.fxUneditable)
             {
-                PlanFx(plan, isMobile);
+                PlanFx(plan);
             }
 
-            PlanBools(plan, bools, setup.transform);
+            PlanBools(plan, setup.transform);
             plan.copiesDefaultMenu = plan.boolsToAdd.Count > 0 && (!descriptor.customExpressions || descriptor.expressionsMenu == null);
             if (plan.copiesDefaultMenu && AssetDatabase.LoadAssetAtPath<VRCExpressionsMenu>(DefaultMenuPath) == null)
             {
@@ -145,21 +146,6 @@ namespace bHaptics.VRChatAvatar
         internal static AnimatorController FindFx(VRCAvatarDescriptor descriptor)
         {
             return FindFxSlot(descriptor) as AnimatorController;
-        }
-
-        /// Returns the Animator Controller whose layers and parameters
-        /// descriptor's FX slot plays: its own, or an override controller's base.
-        internal static AnimatorController FindPlayedFx(VRCAvatarDescriptor descriptor)
-        {
-            var slot = FindFxSlot(descriptor);
-            var overrideController = slot as AnimatorOverrideController;
-            if (overrideController != null)
-            {
-                // Unity lets an override controller wrap only an Animator Controller.
-                return overrideController.runtimeAnimatorController as AnimatorController;
-            }
-
-            return slot as AnimatorController;
         }
 
         /// Returns whatever controller descriptor's FX slot holds, or null when it's left at VRChat's default.
@@ -183,7 +169,7 @@ namespace bHaptics.VRChatAvatar
 
         private static bool HasIndicator(HapticsSetup setup, HapticDevice device)
         {
-            return device.definition != null && device.definition.pcIndicatorModel != null && device.showIndicator
+            return device.definition != null && device.definition.indicatorModel != null && device.showIndicator
                 && setup.IsOnThisAvatar(device) && Uploads(setup, device);
         }
 
@@ -195,7 +181,7 @@ namespace bHaptics.VRChatAvatar
                 return Enumerable.Empty<string>();
             }
 
-            return setup.devices.Where(device => HasIndicator(setup, device)).SelectMany(device => device.definition.pc.Select(Indicators.GetParameterName));
+            return setup.devices.Where(device => HasIndicator(setup, device)).SelectMany(device => device.definition.nodes.Select(Indicators.GetParameterName));
         }
 
         /// Returns false for a device whose root is gone or under an EditorOnly tag. It doesn't upload, so it gets no
@@ -205,12 +191,12 @@ namespace bHaptics.VRChatAvatar
             return device.deviceRoot != null && !UploadChecks.IsEditorOnly(device.deviceRoot, setup.transform);
         }
 
-        /// Get a layer per PC node of device, its bone matched through the model's bone order. Returns null when the
+        /// Get a layer per node of device, its bone matched through the model's bone order. Returns null when the
         /// scene indicator doesn't match the model.
         private static List<IndicatorLayer> GetLayers(Transform avatarRoot, HapticDevice device)
         {
-            var renderer = device.pcIndicatorObject != null ? device.pcIndicatorObject.GetComponent<SkinnedMeshRenderer>() : null;
-            var modelBones = device.definition.pcIndicatorModel.GetComponentInChildren<SkinnedMeshRenderer>(true).bones.Select(b => b.name).ToList();
+            var renderer = device.indicatorObject != null ? device.indicatorObject.GetComponent<SkinnedMeshRenderer>() : null;
+            var modelBones = device.definition.indicatorModel.GetComponentInChildren<SkinnedMeshRenderer>(true).bones.Select(b => b.name).ToList();
             if (renderer == null || renderer.sharedMesh == null || renderer.bones.Length != modelBones.Count)
             {
                 return null;
@@ -220,7 +206,7 @@ namespace bHaptics.VRChatAvatar
             // there, since a playing FX may have scaled the bones since.
             var bindposes = renderer.sharedMesh.bindposes;
             var layers = new List<IndicatorLayer>();
-            foreach (var node in device.definition.pc)
+            foreach (var node in device.definition.nodes)
             {
                 var index = modelBones.IndexOf(Indicators.GetBoneName(node));
                 var bone = index >= 0 ? renderer.bones[index] : null;
@@ -250,7 +236,7 @@ namespace bHaptics.VRChatAvatar
             return parameter != null ? parameter.type : AnimatorControllerParameterType.Bool;
         }
 
-        private static void PlanFx(IndicatorPlan plan, bool isMobile)
+        private static void PlanFx(IndicatorPlan plan)
         {
             var existing = plan.fx != null ? plan.fx.layers.Where(l => l.name.StartsWith(Prefix)).ToList() : new List<AnimatorControllerLayer>();
             var isLocalType = GetIsLocalType(plan.fx);
@@ -288,14 +274,13 @@ namespace bHaptics.VRChatAvatar
                 needed[layer.name] = AnimatorControllerParameterType.Bool;
             }
 
-            // A user's layer may read this build's receivers or our Bools; dropping those would break it.
-            var buildSchema = isMobile ? "bOSC/v2m/" : "bOSC/v2/";
+            // A user's layer may read the receivers or our Bools; dropping those would break it.
             var readByOthers = GetParametersUsedBy(plan.fx.layers.Where(l => !l.name.StartsWith(Prefix) && !l.name.StartsWith(LegacyLayerPrefix)));
             foreach (var parameter in plan.fx.parameters.Where(p => OwnedPrefixes.Any(p.name.StartsWith)))
             {
                 if (!needed.TryGetValue(parameter.name, out var type))
                 {
-                    if (readByOthers.Contains(parameter.name) && (parameter.name.StartsWith(buildSchema) || parameter.name.StartsWith(Prefix)))
+                    if (readByOthers.Contains(parameter.name) && (parameter.name.StartsWith(Contract.V2) || parameter.name.StartsWith(Prefix)))
                     {
                         continue;
                     }
@@ -324,17 +309,18 @@ namespace bHaptics.VRChatAvatar
 
         private static void AddParametersUsedBy(AnimatorStateMachine machine, HashSet<string> names)
         {
-            if (machine == null)
-            {
-                return;
-            }
-
-            var states = machine.states.Select(s => s.state).Where(s => s != null).ToList();
-            var transitions = machine.anyStateTransitions.Cast<AnimatorTransitionBase>()
-                .Concat(machine.entryTransitions)
-                .Concat(machine.stateMachines.SelectMany(child => machine.GetStateMachineTransitions(child.stateMachine)))
+            var machines = AnimatorGraph.GetMachines(machine).ToList();
+            var states = AnimatorGraph.GetStates(machine).ToList();
+            var transitions = machines.SelectMany(m => m.anyStateTransitions.Cast<AnimatorTransitionBase>()
+                    .Concat(m.entryTransitions)
+                    .Concat(m.stateMachines.SelectMany(child => m.GetStateMachineTransitions(child.stateMachine))))
                 .Concat(states.SelectMany(s => s.transitions));
             names.UnionWith(transitions.Where(t => t != null).SelectMany(t => t.conditions).Select(c => c.parameter));
+            foreach (var current in machines)
+            {
+                AddDrivenParameters(current.behaviours, names);
+            }
+
             foreach (var state in states)
             {
                 if (state.speedParameterActive)
@@ -357,31 +343,13 @@ namespace bHaptics.VRChatAvatar
                     names.Add(state.timeParameter);
                 }
 
-                AddParametersUsedBy(state.motion, names);
                 AddDrivenParameters(state.behaviours, names);
-            }
-
-            AddDrivenParameters(machine.behaviours, names);
-            foreach (var child in machine.stateMachines)
-            {
-                AddParametersUsedBy(child.stateMachine, names);
-            }
-        }
-
-        private static void AddParametersUsedBy(Motion motion, HashSet<string> names)
-        {
-            var tree = motion as BlendTree;
-            if (tree == null)
-            {
-                return;
-            }
-
-            names.Add(tree.blendParameter);
-            names.Add(tree.blendParameterY);
-            foreach (var child in tree.children)
-            {
-                names.Add(child.directBlendParameter);
-                AddParametersUsedBy(child.motion, names);
+                foreach (var tree in AnimatorGraph.Expand(state.motion).OfType<BlendTree>())
+                {
+                    names.Add(tree.blendParameter);
+                    names.Add(tree.blendParameterY);
+                    names.UnionWith(tree.children.Select(c => c.directBlendParameter));
+                }
             }
         }
 
@@ -475,13 +443,13 @@ namespace bHaptics.VRChatAvatar
             return plan.parameters != null ? plan.parameters : AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(DefaultParametersPath);
         }
 
-        private static void PlanBools(IndicatorPlan plan, List<string> bools, Transform avatarRoot)
+        private static void PlanBools(IndicatorPlan plan, Transform avatarRoot)
         {
             var source = GetSourceParameters(plan);
             // The defaults sit in the SDK's samples, which a later SDK may move.
             if (source == null)
             {
-                if (bools.Count > 0)
+                if (plan.bools.Count > 0)
                 {
                     plan.blockers.Add($"VRChat's default Expression Parameters aren't at {DefaultParametersPath}. Give the avatar Expression Parameters of its own.");
                 }
@@ -490,20 +458,33 @@ namespace bHaptics.VRChatAvatar
             }
 
             var existing = source.parameters.Select(p => p.name).ToList();
-            plan.boolsToAdd.AddRange(bools.Where(name => !existing.Contains(name)));
-            // Ours are synced, or others never see the indicator, and unsaved, so a touch doesn't outlast the session.
-            plan.boolsToFix.AddRange(source.parameters
-                .Where(p => bools.Contains(p.name) && (p.valueType != VRCExpressionParameters.ValueType.Bool || !p.networkSynced || p.saved))
-                .Select(p => p.name));
-            // A user's menu may read a bHaptics/ parameter of their
-            // own; the SDK refuses a menu whose parameter is gone.
-            plan.boolsToRemove.AddRange(existing.Where(name => Indicators.IsParameterName(name) && !bools.Contains(name)));
+            plan.boolsToAdd.AddRange(plan.bools.Where(name => !existing.Contains(name)));
+            // Each new Bool takes a bit; one fixed or removed gives back what it took, if it was synced.
+            var bitsChange = plan.boolsToAdd.Count;
+            foreach (var parameter in source.parameters)
+            {
+                var bits = parameter.networkSynced ? parameter.GetBitWidthByType() : 0;
+                if (plan.bools.Contains(parameter.name))
+                {
+                    // Ours are synced, or others never see the indicator, and unsaved, so a touch doesn't outlast the session.
+                    if (parameter.valueType != VRCExpressionParameters.ValueType.Bool || !parameter.networkSynced || parameter.saved)
+                    {
+                        plan.boolsToFix.Add(parameter.name);
+                        bitsChange += 1 - bits;
+                    }
+                }
+                else if (Indicators.IsParameterName(parameter.name))
+                {
+                    // A user's menu may read a bHaptics/ parameter of their
+                    // own; the SDK refuses a menu whose parameter is gone.
+                    plan.boolsToRemove.Add(parameter.name);
+                    bitsChange -= bits;
+                }
+            }
 
             var otherBits = CountOtherToolsBits(avatarRoot, existing);
             plan.bitsBefore = source.CalcTotalCost() + otherBits;
-            var removedBits = source.parameters.Where(p => plan.boolsToRemove.Contains(p.name) && p.networkSynced).Sum(p => p.GetBitWidthByType());
-            var fixedBits = source.parameters.Where(p => plan.boolsToFix.Contains(p.name)).Sum(p => 1 - (p.networkSynced ? p.GetBitWidthByType() : 0));
-            plan.bitsAfter = plan.bitsBefore + plan.boolsToAdd.Count - removedBits + fixedBits;
+            plan.bitsAfter = plan.bitsBefore + bitsChange;
             // Only bits Apply adds are refused: an avatar already past the limit can still have ours taken out.
             if (plan.bitsAfter > VRCExpressionParameters.MAX_PARAMETER_COST && plan.bitsAfter > plan.bitsBefore)
             {

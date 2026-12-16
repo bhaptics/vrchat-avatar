@@ -37,7 +37,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void ASetMovedOutOfItsDevice_IsNotForeign()
         {
-            setup.FindDevice(definition).pc.transform.SetParent(avatar.transform, false);
+            setup.FindDevice(definition).receiverSet.transform.SetParent(avatar.transform, false);
 
             Assert.That(LegacyLeftovers.FindForeignReceivers(setup), Is.Empty);
         }

@@ -47,7 +47,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void WithoutFx_PlansEveryLayerAndBool()
         {
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.fx, Is.Null);
             Assert.That(plan.layersToAdd, Is.EqualTo(Bools));
@@ -55,7 +55,7 @@ namespace bHaptics.VRChatAvatar.Tests
             // VRChat's defaults: VRCEmote (Int) and two Floats.
             Assert.That(plan.bitsBefore, Is.EqualTo(24));
             Assert.That(plan.bitsAfter, Is.EqualTo(26));
-            Assert.That(plan.layers.Select(l => l.bonePath), Is.EqualTo(new[] { "bHaptics Test/Offset/PC/Indicator/Head_0", "bHaptics Test/Offset/PC/Indicator/Head_1" }));
+            Assert.That(plan.layers.Select(l => l.bonePath), Is.EqualTo(new[] { "bHaptics Test/Offset/Receivers/Indicator/Head_0", "bHaptics Test/Offset/Receivers/Indicator/Head_1" }));
             Assert.That(plan.copiesDefaultMenu, Is.True);
             Assert.That(plan.blockers, Is.Empty);
         }
@@ -65,32 +65,19 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             GiveAppliedFxAndParameters();
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.IsUpToDate, Is.True);
             Assert.That(plan.bitsAfter, Is.EqualTo(plan.bitsBefore));
         }
 
         [Test]
-        public void OnQuest_RemovesLayersAndReceiverParameters_KeepsBools()
-        {
-            GiveAppliedFxAndParameters();
-
-            var plan = IndicatorPlanner.Plan(setup, true);
-
-            Assert.That(plan.layers, Is.Empty);
-            Assert.That(plan.layersToRemove, Is.EquivalentTo(Bools));
-            Assert.That(plan.fxParametersToRemove, Does.Contain("bOSC/v2/Head/0/self").And.Contain("bHaptics/Head/1"));
-            Assert.That(plan.ChangesParameters, Is.False);
-        }
-
-        [Test]
         public void RenamedIndicator_ReplacesItsLayers()
         {
             GiveAppliedFxAndParameters();
-            device.pcIndicatorObject.name = "Lights";
+            device.indicatorObject.name = "Lights";
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.layersToReplace, Is.EquivalentTo(Bools));
             Assert.That(plan.ChangesParameters, Is.False);
@@ -102,7 +89,7 @@ namespace bHaptics.VRChatAvatar.Tests
             GiveAppliedFxAndParameters();
             HapticsSetupActions.SetIndicatorShown(setup, definition, false);
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.layersToRemove, Is.EquivalentTo(Bools));
             Assert.That(plan.boolsToRemove, Is.EquivalentTo(Bools));
@@ -134,7 +121,7 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.customizeAnimationLayers = true;
             descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = fx } };
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.legacyLayersToRemove, Is.EqualTo(new[] { "bHapticsOSC__Head/0" }));
             Assert.That(plan.fxParametersToRetype, Is.EqualTo(new[] { "bOSC/v2/Head/0/self" }));
@@ -144,9 +131,9 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void MissingIndicator_Blocks()
         {
-            Object.DestroyImmediate(device.pcIndicatorObject);
+            Object.DestroyImmediate(device.indicatorObject);
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.blockers, Has.Some.Contains("indicator is missing"));
         }
@@ -156,7 +143,7 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.blockers, Has.Some.Contains("replaces the FX"));
         }
@@ -166,7 +153,7 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             AddMergeAnimator(avatar, "Append", VRCAvatarDescriptor.AnimLayerType.FX);
 
-            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
+            Assert.That(IndicatorPlanner.Plan(setup).blockers, Is.Empty);
         }
 
         [Test]
@@ -174,7 +161,7 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.Gesture);
 
-            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
+            Assert.That(IndicatorPlanner.Plan(setup).blockers, Is.Empty);
         }
 
         [Test]
@@ -184,15 +171,7 @@ namespace bHaptics.VRChatAvatar.Tests
             child.transform.SetParent(avatar.transform, false);
             AddMergeAnimator(child, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
 
-            Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Is.Empty);
-        }
-
-        [Test]
-        public void OnQuest_AMergeAnimatorReplacingTheFx_DoesntBlock()
-        {
-            AddMergeAnimator(avatar, "Replace", VRCAvatarDescriptor.AnimLayerType.FX);
-
-            Assert.That(IndicatorPlanner.Plan(setup, true).blockers, Is.Empty);
+            Assert.That(IndicatorPlanner.Plan(setup).blockers, Is.Empty);
         }
 
         [Test]
@@ -200,7 +179,7 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             device.deviceRoot.tag = "EditorOnly";
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.blockers, Is.Empty);
             Assert.That(plan.bools, Is.Empty);
@@ -211,32 +190,21 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             Object.DestroyImmediate(device.deviceRoot.gameObject);
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.blockers, Is.Empty);
             Assert.That(plan.bools, Is.Empty);
         }
 
         [Test]
-        public void BoolsOnly_OnPc_DeclaresTheBoolsWithoutThePcIndicator()
+        public void BoolsOnly_DeclaresTheBoolsWithoutTheIndicator()
         {
-            Object.DestroyImmediate(device.pcIndicatorObject);
+            Object.DestroyImmediate(device.indicatorObject);
 
-            var plan = IndicatorPlanner.PlanBoolsOnly(setup, false);
+            var plan = IndicatorPlanner.PlanBoolsOnly(setup);
 
             Assert.That(plan.blockers, Is.Empty);
             Assert.That(plan.layers, Is.Empty);
-            Assert.That(plan.bools, Is.EqualTo(Bools));
-        }
-
-        [Test]
-        public void OnQuest_DeclaresTheBoolsWithoutThePcIndicator()
-        {
-            Object.DestroyImmediate(device.pcIndicatorObject);
-
-            var plan = IndicatorPlanner.Plan(setup, true);
-
-            Assert.That(plan.blockers, Is.Empty);
             Assert.That(plan.bools, Is.EqualTo(Bools));
         }
 
@@ -250,7 +218,7 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.customExpressions = true;
             descriptor.expressionParameters = parameters;
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.bitsBefore, Is.EqualTo(255));
             Assert.That(plan.bitsAfter, Is.EqualTo(257));
@@ -263,7 +231,7 @@ namespace bHaptics.VRChatAvatar.Tests
             // VRChat's 24 default bits and 231 another tool adds leave room for one of the two Bools.
             IndicatorPlanner.OtherToolsParameters = _ => new[] { ("Theirs", 231) };
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.bitsBefore, Is.EqualTo(255));
             Assert.That(plan.bitsAfter, Is.EqualTo(257));
@@ -276,7 +244,7 @@ namespace bHaptics.VRChatAvatar.Tests
             // VRCEmote is one of VRChat's defaults, and the Bool is ours.
             IndicatorPlanner.OtherToolsParameters = _ => new[] { ("VRCEmote", 8), (Bools[0], 1), ("Theirs", 2) };
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.bitsBefore, Is.EqualTo(26));
             Assert.That(plan.bitsAfter, Is.EqualTo(28));
@@ -285,17 +253,15 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void IndicatorsWithoutTheirLayers_UploadLit()
         {
-            Assert.That(IndicatorPlanner.Plan(setup, false).LeavesIndicatorsLit, Is.True);
+            Assert.That(IndicatorPlanner.Plan(setup).LeavesIndicatorsLit, Is.True);
 
             GiveAppliedFxAndParameters();
 
-            Assert.That(IndicatorPlanner.Plan(setup, false).LeavesIndicatorsLit, Is.False);
-            // Quest builds no indicator objects, so nothing uploads lit there.
-            Assert.That(IndicatorPlanner.Plan(setup, true).LeavesIndicatorsLit, Is.False);
+            Assert.That(IndicatorPlanner.Plan(setup).LeavesIndicatorsLit, Is.False);
         }
 
         [Test]
-        public void ParametersAUserLayerReads_StayForThisBuildsSchema()
+        public void ParametersAUserLayerReads_Stay()
         {
             var fx = new AnimatorController();
             foreach (var name in new[] { "bOSC/v2/Head/0/self", "bOSC/v2/Head/0/others", "bOSC/v2/Head/1/self", "bOSC/v2/Head/1/others", "bOSC_v1_Head_0" })
@@ -328,13 +294,43 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = fx } };
             HapticsSetupActions.SetIndicatorShown(setup, definition, false);
 
-            var pc = IndicatorPlanner.Plan(setup, false);
-            var quest = IndicatorPlanner.Plan(setup, true);
+            var plan = IndicatorPlanner.Plan(setup);
 
-            // The legacy schema goes whoever reads it, a receiver of the other platform's schema goes too, and our Bool stays.
-            Assert.That(pc.fxParametersToRemove, Is.EquivalentTo(new[] { "bOSC/v2/Head/1/others", "bOSC_v1_Head_0" }));
-            Assert.That(quest.fxParametersToRemove,
-                Is.EquivalentTo(new[] { "bOSC/v2/Head/0/self", "bOSC/v2/Head/0/others", "bOSC/v2/Head/1/self", "bOSC/v2/Head/1/others", "bOSC_v1_Head_0" }));
+            // The legacy schema goes whoever reads it, and our Bool stays.
+            Assert.That(plan.fxParametersToRemove, Is.EquivalentTo(new[] { "bOSC/v2/Head/1/others", "bOSC_v1_Head_0" }));
+        }
+
+        [Test]
+        public void ParametersReadInSubStateMachinesAndNestedTrees_Stay()
+        {
+            var fx = new AnimatorController();
+            var read = new[] { "bOSC/v2/Head/0/self", "bOSC/v2/Head/0/others", "bOSC/v2/Head/1/self" };
+            foreach (var name in read.Append("bOSC/v2/Head/1/others"))
+            {
+                fx.AddParameter(name, AnimatorControllerParameterType.Float);
+            }
+
+            fx.AddLayer("Mine");
+            var inner = fx.layers[0].stateMachine.AddStateMachine("Outer").AddStateMachine("Inner");
+            var idle = inner.AddState("Idle");
+            idle.AddTransition(inner.AddState("Blush")).AddCondition(AnimatorConditionMode.Greater, 0.1f, read[0]);
+            var nested = new BlendTree { blendType = BlendTreeType.Direct };
+            nested.AddChild(new AnimationClip());
+            var children = nested.children;
+            children[0].directBlendParameter = read[1];
+            nested.children = children;
+            var glow = new BlendTree();
+            glow.AddChild(nested);
+            idle.motion = glow;
+            idle.speedParameterActive = true;
+            idle.speedParameter = read[2];
+            descriptor.customizeAnimationLayers = true;
+            descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = fx } };
+            HapticsSetupActions.SetIndicatorShown(setup, definition, false);
+
+            var plan = IndicatorPlanner.Plan(setup);
+
+            Assert.That(plan.fxParametersToRemove, Is.EqualTo(new[] { "bOSC/v2/Head/1/others" }));
         }
 
         [Test]
@@ -349,7 +345,7 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.customExpressions = true;
             descriptor.expressionParameters = parameters;
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.boolsToFix, Is.EquivalentTo(Bools));
             Assert.That(plan.boolsToAdd, Is.Empty);
@@ -371,7 +367,7 @@ namespace bHaptics.VRChatAvatar.Tests
             // A transition lost from the file loads as null.
             Object.DestroyImmediate(layers[0].stateMachine.states[0].state.transitions[0]);
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.layersToReplace, Does.Contain(layers[1].name));
             Assert.That(plan.layersToReplace, Does.Contain(layers[0].name));
@@ -385,7 +381,7 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.baseAnimationLayers = new[] { new VRCAvatarDescriptor.CustomAnimLayer { type = VRCAvatarDescriptor.AnimLayerType.FX, animatorController = fx } };
             try
             {
-                var plan = IndicatorPlanner.Plan(setup, false);
+                var plan = IndicatorPlanner.Plan(setup);
 
                 Assert.That(plan.blockers, Has.Some.Contains("Override Controller"));
                 Assert.That(plan.ChangesFx, Is.False);
@@ -425,13 +421,13 @@ namespace bHaptics.VRChatAvatar.Tests
         public void ClipsForAnotherScale_AreReplaced()
         {
             GiveAppliedFxAndParameters();
-            var layers = IndicatorPlanner.Plan(setup, false).layers;
+            var layers = IndicatorPlanner.Plan(setup).layers;
             var fx = IndicatorPlanner.FindFx(descriptor);
             // On lit at another size, and Off that doesn't hide.
             fx.layers.First(l => l.name == Bools[0]).stateMachine.states.First(s => s.state.name == "On").state.motion = ScaleClip(layers.First(l => l.name == Bools[0]).bonePath, 2f);
             fx.layers.First(l => l.name == Bools[1]).stateMachine.states.First(s => s.state.name == "Off").state.motion = ScaleClip(layers.First(l => l.name == Bools[1]).bonePath, 1f);
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.layersToReplace, Is.EquivalentTo(Bools));
         }
@@ -439,7 +435,7 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void AnIndicatorWithoutItsMeshOrBindposes_IsMissing()
         {
-            var renderer = device.pcIndicatorObject.GetComponent<SkinnedMeshRenderer>();
+            var renderer = device.indicatorObject.GetComponent<SkinnedMeshRenderer>();
             var mesh = Object.Instantiate(renderer.sharedMesh);
             mesh.bindposes = mesh.bindposes.Take(1).ToArray();
             try
@@ -447,7 +443,7 @@ namespace bHaptics.VRChatAvatar.Tests
                 foreach (var broken in new[] { null, mesh })
                 {
                     renderer.sharedMesh = broken;
-                    Assert.That(IndicatorPlanner.Plan(setup, false).blockers, Has.Some.Contains("indicator is missing"));
+                    Assert.That(IndicatorPlanner.Plan(setup).blockers, Has.Some.Contains("indicator is missing"));
                 }
             }
             finally
@@ -461,12 +457,12 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             GiveAppliedFxAndParameters();
             // In Play Mode the Off clips scale the bones to 0.
-            foreach (var bone in device.pcIndicatorObject.GetComponent<SkinnedMeshRenderer>().bones)
+            foreach (var bone in device.indicatorObject.GetComponent<SkinnedMeshRenderer>().bones)
             {
                 bone.localScale = Vector3.zero;
             }
 
-            Assert.That(IndicatorPlanner.Plan(setup, false).IsUpToDate, Is.True);
+            Assert.That(IndicatorPlanner.Plan(setup).IsUpToDate, Is.True);
         }
 
         [Test]
@@ -480,7 +476,7 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.expressionParameters = parameters;
 
             var removal = IndicatorPlanner.PlanRemoval(setup);
-            var apply = IndicatorPlanner.Plan(setup, false);
+            var apply = IndicatorPlanner.Plan(setup);
 
             Assert.That(removal.bitsAfter, Is.EqualTo(264));
             Assert.That(removal.blockers, Is.Empty);
@@ -497,7 +493,7 @@ namespace bHaptics.VRChatAvatar.Tests
             parameters.First(p => p.name == IndicatorPlanner.IsLocal).type = AnimatorControllerParameterType.Float;
             fx.parameters = parameters;
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.layersToReplace, Is.EquivalentTo(Bools));
         }
@@ -506,10 +502,10 @@ namespace bHaptics.VRChatAvatar.Tests
         public void AnyFxChange_RewritesEveryLayerOfOurs()
         {
             GiveAppliedFxAndParameters();
-            Assert.That(IndicatorPlanner.Plan(setup, false).LayersRewritten, Is.EqualTo(0));
+            Assert.That(IndicatorPlanner.Plan(setup).LayersRewritten, Is.EqualTo(0));
 
             IndicatorPlanner.FindFx(descriptor).AddLayer("bHapticsOSC__Head/0");
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.layersToReplace, Is.Empty);
             Assert.That(plan.LayersRewritten, Is.EqualTo(Bools.Length));
@@ -524,7 +520,7 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.customExpressions = true;
             descriptor.expressionParameters = parameters;
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.boolsToRemove, Is.EqualTo(new[] { "bHaptics/Head/3" }));
         }
@@ -538,7 +534,7 @@ namespace bHaptics.VRChatAvatar.Tests
             descriptor.customExpressions = true;
             descriptor.expressionParameters = parameters;
 
-            var plan = IndicatorPlanner.Plan(setup, false);
+            var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.boolsToFix, Is.EqualTo(new[] { Bools[1] }));
             Assert.That(plan.bitsAfter, Is.EqualTo(plan.bitsBefore));
@@ -570,7 +566,7 @@ namespace bHaptics.VRChatAvatar.Tests
         {
             var fx = new AnimatorController();
             fx.AddParameter(IndicatorPlanner.IsLocal, AnimatorControllerParameterType.Bool);
-            foreach (var layer in IndicatorPlanner.Plan(setup, false).layers)
+            foreach (var layer in IndicatorPlanner.Plan(setup).layers)
             {
                 fx.AddParameter(layer.name, AnimatorControllerParameterType.Bool);
                 foreach (var receiver in layer.receivers)

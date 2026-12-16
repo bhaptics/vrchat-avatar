@@ -1,10 +1,8 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using VRC.Dynamics;
-using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Dynamics.Contact.Components;
 
 namespace bHaptics.VRChatAvatar
@@ -19,16 +17,15 @@ namespace bHaptics.VRChatAvatar
 
         public enum ProblemKind
         {
-            Mixed,
-            WrongSchema,
-            FxSchema, // Apply Indicators fixes it, not Switch Receivers
+            QuestSchema, // v2m receivers: discontinued, so an avatar carrying them is set up again before it uploads
+            LegacySchema, // bOSC_v1_ and bHapticsOSC_ receivers, which only the legacy package made
             TooManyContacts,
             Renamed, // shows in the build, after other tools ran
         }
 
         // A contract address with more around it was renamed by another
         // tool: Modular Avatar appends $<hash>, VRCFury prefixes VF_<n>_.
-        private static readonly Regex Address = new Regex($@"bOSC/v2m?/({Indicators.Segments})/\d+/(self|others)");
+        private static readonly Regex Address = new Regex($@"{Contract.Prefix}v2m?/({Contract.Segments})/\d+/(self|others)");
 
         public class Problem
         {
@@ -40,36 +37,14 @@ namespace bHaptics.VRChatAvatar
         /// empty when nothing does or no bHaptics receiver uploads.
         public static List<Problem> GetProblems(Transform avatarRoot, bool isMobile)
         {
-            return GetProblems(avatarRoot, isMobile, receiver => IsUploaded(receiver, avatarRoot), contact => IsEditorOnly(contact, avatarRoot));
-        }
-
-        /// Get what would block uploading setup's avatar once the build has made every device upload the platform's
-        /// set, as the NDMF pass does: the inspector's view when that pass runs.
-        internal static List<Problem> GetProblemsAfterSelecting(HapticsSetup setup, bool isMobile)
-        {
-            var avatarRoot = setup.transform;
-            var selected = new Dictionary<GameObject, bool>();
-            foreach (var device in setup.devices.Where(setup.IsOnThisAvatar))
-            {
-                AddSelected(selected, device.pc, !isMobile);
-                AddSelected(selected, device.quest, isMobile);
-                device.pcParts.ForEach(part => AddSelected(selected, part, !isMobile));
-                device.questParts.ForEach(part => AddSelected(selected, part, isMobile));
-            }
-
-            return GetProblems(avatarRoot, isMobile, receiver => IsUploadedAfterSelecting(receiver, avatarRoot, selected),
-                contact => IsEditorOnlyAfterSelecting(contact, avatarRoot, selected));
-        }
-
-        private static List<Problem> GetProblems(Transform avatarRoot, bool isMobile, Func<VRCContactReceiver, bool> isUploaded, Func<Component, bool> isEditorOnly)
-        {
             var problems = new List<Problem>();
             var uploaded = avatarRoot.GetComponentsInChildren<VRCContactReceiver>(true)
-                .Where(receiver => receiver.parameter != null && isUploaded(receiver))
+                .Where(receiver => receiver.parameter != null && IsUploaded(receiver, avatarRoot))
                 .ToList();
             var renamed = uploaded.Where(receiver => IsRenamed(receiver.parameter)).ToList();
-            var haptic = uploaded.Where(receiver => receiver.parameter.StartsWith("bOSC/") && !renamed.Contains(receiver)).ToList();
-            if (haptic.Count == 0 && renamed.Count == 0)
+            var haptic = uploaded.Where(receiver => receiver.parameter.StartsWith(Contract.Prefix) && !renamed.Contains(receiver)).ToList();
+            var legacy = uploaded.Where(receiver => Contract.LegacyPrefixes.Any(receiver.parameter.StartsWith)).ToList();
+            if (haptic.Count == 0 && renamed.Count == 0 && legacy.Count == 0)
             {
                 return problems;
             }
@@ -81,41 +56,26 @@ namespace bHaptics.VRChatAvatar
                     + $"{Describe(renamed.Select(receiver => receiver.parameter))}. Leave bOSC/ parameters out of that tool's renaming."));
             }
 
-            var pc = haptic.Where(receiver => receiver.parameter.StartsWith("bOSC/v2/")).ToList();
-            var quest = haptic.Where(receiver => receiver.parameter.StartsWith("bOSC/v2m/")).ToList();
-            const string remedy = "Click Switch Receivers Now in bHaptics Setup, or delete the ones that aren't a device's.";
-            if (pc.Count > 0 && quest.Count > 0)
+            // On every platform, new uploads and updates alike: v2 serves them all, and v2 with v2m confuses the Players.
+            var quest = haptic.Where(receiver => receiver.parameter.StartsWith(Contract.V2m)).ToList();
+            if (quest.Count > 0)
             {
-                // Name the set that's wrong for the build target: that's the one to take out.
-                problems.Add(Create(ProblemKind.Mixed,
-                    $"PC (v2) and Quest (v2m) receivers would upload together, and the bHaptics Players misbehave on that: {Describe((isMobile ? pc : quest).Select(receiver => receiver.name))}. {remedy}"));
-            }
-            else if (isMobile && pc.Count > 0)
-            {
-                problems.Add(Create(ProblemKind.WrongSchema, $"PC (v2) receivers would upload in a Quest build: {Describe(pc.Select(receiver => receiver.name))}. {remedy}"));
-            }
-            else if (!isMobile && quest.Count > 0)
-            {
-                problems.Add(Create(ProblemKind.WrongSchema, $"Quest (v2m) receivers would upload in a PC build: {Describe(quest.Select(receiver => receiver.name))}. {remedy}"));
+                problems.Add(Create(ProblemKind.QuestSchema,
+                    $"Quest (v2m) receivers would upload, and every platform uses the PC (v2) ones now: {Describe(quest.Select(receiver => receiver.name))}. "
+                    + "Reset a device in bHaptics Setup to remove its own. Delete the ones the legacy package added, and add those devices in bHaptics Setup."));
             }
 
-            // The Players read the FX's parameters over OSC too, so
-            // indicator layers for the other platform count as its schema.
-            var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
-            var fx = descriptor != null ? IndicatorPlanner.FindPlayedFx(descriptor) : null;
-            var otherSchema = isMobile ? "bOSC/v2/" : "bOSC/v2m/";
-            var declared = fx != null ? fx.parameters.Select(p => p.name).Where(name => name.StartsWith(otherSchema)).ToList() : new List<string>();
-            if (declared.Count > 0)
+            if (legacy.Count > 0)
             {
-                problems.Add(Create(ProblemKind.FxSchema,
-                    $"The FX declares {(isMobile ? "PC (v2)" : "Quest (v2m)")} parameters, which this build would upload: {Describe(declared)}. "
-                    + $"Apply Indicators in bHaptics Setup to rebuild it for {(isMobile ? "Quest" : "PC")}, or delete them from the FX."));
+                problems.Add(Create(ProblemKind.LegacySchema,
+                    $"Receivers from the legacy bHaptics package would upload: {Describe(legacy.Select(receiver => receiver.name))}. "
+                    + "If you can, remove everything bHaptics from this avatar, then add the devices again in bHaptics Setup."));
             }
 
             if (isMobile)
             {
                 // VRChat counts inactive contacts too, since an animation can turn them on.
-                var contacts = avatarRoot.GetComponentsInChildren<ContactBase>(true).Count(contact => !contact.localOnly && !isEditorOnly(contact));
+                var contacts = avatarRoot.GetComponentsInChildren<ContactBase>(true).Count(contact => !contact.localOnly && !IsEditorOnly(contact, avatarRoot));
                 if (contacts > QuestContactLimit)
                 {
                     problems.Add(Create(ProblemKind.TooManyContacts,
@@ -133,67 +93,11 @@ namespace bHaptics.VRChatAvatar
             return target.gameObject.activeInHierarchy && !IsEditorOnly(target, avatarRoot);
         }
 
-        /// IsUploaded, with each selected set or part taken as it will be rather than as it is.
-        private static bool IsUploadedAfterSelecting(Component target, Transform avatarRoot, Dictionary<GameObject, bool> selected)
-        {
-            for (var current = target.transform; current != avatarRoot && current != null; current = current.parent)
-            {
-                if (selected.TryGetValue(current.gameObject, out var uploaded))
-                {
-                    if (!uploaded)
-                    {
-                        return false;
-                    }
-                }
-                else if (!current.gameObject.activeSelf || current.CompareTag("EditorOnly"))
-                {
-                    return false;
-                }
-            }
-
-            return IsUploaded(avatarRoot, avatarRoot);
-        }
-
-        /// IsEditorOnly, with each selected set or part taken as it will be rather than as it is.
-        private static bool IsEditorOnlyAfterSelecting(Component target, Transform avatarRoot, Dictionary<GameObject, bool> selected)
-        {
-            for (var current = target.transform; current != null; current = current.parent)
-            {
-                if (selected.TryGetValue(current.gameObject, out var uploaded))
-                {
-                    if (!uploaded)
-                    {
-                        return true;
-                    }
-                }
-                else if (current.CompareTag("EditorOnly"))
-                {
-                    return true;
-                }
-
-                if (current == avatarRoot)
-                {
-                    break;
-                }
-            }
-
-            return false;
-        }
-
-        private static void AddSelected(Dictionary<GameObject, bool> selected, GameObject target, bool uploaded)
-        {
-            // An object the user deleted stays missing, as SetUploaded leaves it.
-            if (target != null)
-            {
-                selected[target] = uploaded;
-            }
-        }
-
         internal static bool IsEditorOnly(Component target, Transform avatarRoot)
         {
             for (var current = target.transform; current != null; current = current.parent)
             {
-                if (current.CompareTag("EditorOnly"))
+                if (current.CompareTag(Platforms.EditorOnly))
                 {
                     return true;
                 }

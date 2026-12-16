@@ -13,8 +13,8 @@ using VRC.SDK3.Avatars.Components;
 
 namespace bHaptics.VRChatAvatar
 {
-    /// Does to the avatar being built what Switch Receivers and Apply Indicators do. This assembly compiles only with
-    /// NDMF installed. UploadCheckCallback still checks the avatar NDMF hands over.
+    /// Does to the avatar being built what Apply Indicators does. This assembly compiles only with NDMF installed.
+    /// UploadCheckCallback still checks the avatar NDMF hands over.
     internal class NdmfPlugin : Plugin<NdmfPlugin>
     {
         public override string QualifiedName => "com.bhaptics.vrchat-avatar";
@@ -23,8 +23,8 @@ namespace bHaptics.VRChatAvatar
         [InitializeOnLoadMethod]
         private static void Register()
         {
-            Platforms.BuildSelectsSets = () => RunsPasses(EditorApplication.isPlayingOrWillChangePlaymode);
-            Config.OnChange += Platforms.NotifyBuildSelectsSetsChanged;
+            Platforms.NdmfBuilds = () => RunsPasses(EditorApplication.isPlayingOrWillChangePlaymode);
+            Config.OnChange += Platforms.NotifyNdmfBuildsChanged;
             IndicatorPlanner.OtherToolsParameters = GetOtherToolsParameters;
         }
 
@@ -57,15 +57,7 @@ namespace bHaptics.VRChatAvatar
 
         protected override void Configure()
         {
-            // Before Resolving removes EditorOnly objects, so the other platform's set goes with them.
-            InPhase(BuildPhase.FirstChance).Run("Select receiver sets", context =>
-            {
-                var isMobile = Platforms.IsBuildTargetMobile();
-                foreach (var setup in context.AvatarRootObject.GetComponentsInChildren<HapticsSetup>(true))
-                {
-                    Platforms.SelectUploadedSets(setup, isMobile);
-                }
-            }).Then.Run("Plan indicators", IndicatorBuildPass.Plan);
+            InPhase(BuildPhase.FirstChance).Run("Plan indicators", IndicatorBuildPass.Plan);
 
             // Before Modular Avatar merges its animators in Transforming, so an MA FX in Replace mode drops our layers.
             // VRCFury merges after NDMF's phases.

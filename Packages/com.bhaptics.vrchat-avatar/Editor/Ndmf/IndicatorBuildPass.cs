@@ -30,7 +30,6 @@ namespace bHaptics.VRChatAvatar
         /// animators, as Modular Avatar does in Resolving, the FX slot holds a copy NDMF empties when it reopens them.
         internal static void Plan(BuildContext context)
         {
-            var isMobile = Platforms.IsBuildTargetMobile();
             var plans = context.GetState<Plans>().bySetup;
             foreach (var setup in context.AvatarRootObject.GetComponentsInChildren<HapticsSetup>(true))
             {
@@ -41,15 +40,15 @@ namespace bHaptics.VRChatAvatar
                     continue;
                 }
 
-                var work = new Work { plan = IndicatorPlanner.Plan(setup, isMobile) };
-                if (work.plan.layers.Count > 0 && IndicatorApplier.LayerWriter == null)
+                var work = new Work { plan = IndicatorPlanner.Plan(setup) };
+                if (work.plan.NeedsWriter)
                 {
                     work.plan.blockers.Add(IndicatorApplier.AacMissing);
                 }
 
                 if (work.plan.blockers.Count > 0)
                 {
-                    work.fallback = IndicatorPlanner.PlanBoolsOnly(setup, isMobile);
+                    work.fallback = IndicatorPlanner.PlanBoolsOnly(setup);
                 }
 
                 plans[setup] = work;
@@ -87,7 +86,7 @@ namespace bHaptics.VRChatAvatar
 
             IndicatorApplier.LeaveOutIndicators(setup, string.Join(" ", work.plan.blockers));
             // Ours still come out of the FX wherever Apply could edit it, so no other schema is left behind, and the Bools
-            // go in as a Quest build declares them, so a PC build missing only its layers keeps their positions.
+            // go in without layers, so a build missing only its layers keeps their positions.
             if (descriptor != null && !work.fallback.fxUneditable)
             {
                 WriteFx(animators, work.fallback, setup.transform);

@@ -8,7 +8,9 @@ namespace bHaptics.VRChatAvatar
     /// Builds a device's scene objects from its definition; records nothing for Undo.
     internal static class DeviceBuilder
     {
-        /// Create the device root, Offset, receiver sets, meshes and indicator. The build target's set is active.
+        private const string SetName = "Receivers";
+
+        /// Create the device root, Offset, receiver set, mesh and indicator.
         public static HapticDevice CreateDevice(Transform avatarRoot, DeviceDefinition definition)
         {
             var parent = DevicePlacements.GetDeviceRootParent(avatarRoot, definition);
@@ -30,50 +32,67 @@ namespace bHaptics.VRChatAvatar
                 deviceRoot = deviceRoot,
                 offset = offset,
             };
-            CreateReceiverSets(avatarRoot, device);
-
-            AddMeshes(device);
-            AddIndicator(device);
+            BuildContents(avatarRoot, device);
 
             return device;
         }
 
-        /// Create both receiver sets under device's Offset, and a glove's fingertip parts under its finger bones.
-        public static void CreateReceiverSets(Transform avatarRoot, HapticDevice device)
+        /// Create what sits under device's Offset: the receiver set, with a glove's fingertip parts under its finger
+        /// bones, and the mesh and indicator inside the set, so they follow its active state and EditorOnly tag.
+        /// No Quest set: v2 serves every platform. A device keeps the one an earlier version made until it's reset.
+        public static void BuildContents(Transform avatarRoot, HapticDevice device)
         {
-            device.pcParts.Clear();
+            device.parts.Clear();
             device.questParts.Clear();
-            device.pc = CreateReceiverSet("PC", avatarRoot, device, device.definition.pc, device.pcParts);
-            device.quest = CreateReceiverSet("Quest", avatarRoot, device, device.definition.quest, device.questParts);
-            Platforms.SelectUploadedSet(device, Platforms.IsBuildTargetMobile());
+            device.quest = null;
+            device.questMeshObject = null;
+
+            device.receiverSet = CreateReceiverSet(avatarRoot, device);
+            device.meshObject = AddMesh(device.receiverSet, device.definition.mesh, device.definition.material);
+            ApplyMeshType(device);
+            ApplyShowMesh(device);
+            device.indicatorObject = CreateIndicator(device.receiverSet, device.definition.indicatorModel, device.definition.indicatorMaterial);
+            ApplyShowIndicator(device);
         }
 
-        /// Meshes go inside their platform's set, so they follow its active state and EditorOnly tag.
-        public static void AddMeshes(HapticDevice device)
+        /// Get device's receiver sets and parts that still exist, an earlier version's Quest ones among them; the
+        /// user may have deleted some. They can sit outside the device root: parts go under finger bones, and the
+        /// user may move a set anywhere.
+        public static List<GameObject> GetSetsAndParts(HapticDevice device)
         {
-            device.pcMeshObject = AddMesh(device.pc, device.definition.pcMesh, device.definition.pcMaterial);
-            device.questMeshObject = AddMesh(device.quest, device.definition.questMesh, device.definition.questMaterial);
-            ApplyShowMesh(device);
+            var objects = new List<GameObject> { device.receiverSet, device.quest };
+            objects.AddRange(device.parts);
+            objects.AddRange(device.questParts);
+            objects.RemoveAll(o => o == null);
+            return objects;
+        }
+
+        /// Put the mesh and material of device's Mesh Type into its mesh object, which stays where it is.
+        /// A definition without a low-poly mesh keeps its only one.
+        public static void ApplyMeshType(HapticDevice device)
+        {
+            if (device.meshObject == null)
+            {
+                return;
+            }
+
+            var definition = device.definition;
+            var lowPoly = device.meshType == MeshType.LowPoly && definition.lowPolyMesh != null;
+            device.meshObject.GetComponent<MeshFilter>().sharedMesh = lowPoly ? definition.lowPolyMesh : definition.mesh;
+            device.meshObject.GetComponent<MeshRenderer>().sharedMaterial = lowPoly ? definition.lowPolyMaterial : definition.material;
         }
 
         /// Hidden meshes are inactive and EditorOnly, so they never upload.
         public static void ApplyShowMesh(HapticDevice device)
         {
-            Platforms.SetUploaded(device.pcMeshObject, device.showMesh);
+            Platforms.SetUploaded(device.meshObject, device.showMesh);
             Platforms.SetUploaded(device.questMeshObject, device.showMesh);
-        }
-
-        /// The indicator goes inside the PC set, for the same reason as the meshes.
-        public static void AddIndicator(HapticDevice device)
-        {
-            device.pcIndicatorObject = CreateIndicator(device.pc, device.definition.pcIndicatorModel, device.definition.pcIndicatorMaterial);
-            ApplyShowIndicator(device);
         }
 
         /// A hidden indicator is inactive and EditorOnly, like a hidden mesh.
         public static void ApplyShowIndicator(HapticDevice device)
         {
-            Platforms.SetUploaded(device.pcIndicatorObject, device.showIndicator);
+            Platforms.SetUploaded(device.indicatorObject, device.showIndicator);
         }
 
         private static Transform CreateChild(string name, Transform parent)
@@ -83,10 +102,12 @@ namespace bHaptics.VRChatAvatar
             return child;
         }
 
-        /// Create one receiver set under device's Offset. Returns the set.
-        private static GameObject CreateReceiverSet(string name, Transform avatarRoot, HapticDevice device, DeviceDefinition.Node[] nodes, List<GameObject> parts)
+        /// Create the receiver set under device's Offset, adding a glove's fingertip parts to device.parts.
+        /// Returns the set.
+        private static GameObject CreateReceiverSet(Transform avatarRoot, HapticDevice device)
         {
-            var set = CreateChild(name, device.offset);
+            var nodes = device.definition.nodes;
+            var set = CreateChild(SetName, device.offset);
             for (var i = 0; i < nodes.Length; i++)
             {
                 var node = nodes[i];
@@ -96,7 +117,7 @@ namespace bHaptics.VRChatAvatar
                     if (bone != null)
                     {
                         // A fingertip node lives under its finger bone so it follows the curl, outside the set.
-                        nodeTransform = CreatePart($"bHaptics {device.definition.displayName} {node.name} {name}", bone, parts);
+                        nodeTransform = CreatePart($"bHaptics {device.definition.displayName} {node.name} {SetName}", bone, device.parts);
                         nodeTransform.position = position;
                     }
                     else
