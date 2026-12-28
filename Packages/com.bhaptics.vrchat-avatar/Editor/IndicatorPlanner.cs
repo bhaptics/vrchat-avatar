@@ -459,18 +459,14 @@ namespace bHaptics.VRChatAvatar
 
             var existing = source.parameters.Select(p => p.name).ToList();
             plan.boolsToAdd.AddRange(plan.bools.Where(name => !existing.Contains(name)));
-            // Each new Bool takes a bit; one fixed or removed gives back what it took, if it was synced.
-            var bitsChange = plan.boolsToAdd.Count;
             foreach (var parameter in source.parameters)
             {
-                var bits = parameter.networkSynced ? parameter.GetBitWidthByType() : 0;
                 if (plan.bools.Contains(parameter.name))
                 {
                     // Ours are synced, or others never see the indicator, and unsaved, so a touch doesn't outlast the session.
                     if (parameter.valueType != VRCExpressionParameters.ValueType.Bool || !parameter.networkSynced || parameter.saved)
                     {
                         plan.boolsToFix.Add(parameter.name);
-                        bitsChange += 1 - bits;
                     }
                 }
                 else if (Indicators.IsParameterName(parameter.name))
@@ -478,18 +474,38 @@ namespace bHaptics.VRChatAvatar
                     // A user's menu may read a bHaptics/ parameter of their
                     // own; the SDK refuses a menu whose parameter is gone.
                     plan.boolsToRemove.Add(parameter.name);
-                    bitsChange -= bits;
                 }
             }
 
             var otherBits = CountOtherToolsBits(avatarRoot, existing);
             plan.bitsBefore = source.CalcTotalCost() + otherBits;
-            plan.bitsAfter = plan.bitsBefore + bitsChange;
+            plan.bitsAfter = CountBitsAfter(plan, source) + otherBits;
             // Only bits Apply adds are refused: an avatar already past the limit can still have ours taken out.
             if (plan.bitsAfter > VRCExpressionParameters.MAX_PARAMETER_COST && plan.bitsAfter > plan.bitsBefore)
             {
                 var fromOthers = otherBits > 0 ? $", {otherBits} of them from other tools such as Modular Avatar" : "";
                 plan.blockers.Add($"Indicators would take the avatar's synced parameters to {plan.bitsAfter} of {VRCExpressionParameters.MAX_PARAMETER_COST} bits{fromOthers}. Turn some indicators off.");
+            }
+        }
+
+        /// Count the bits source takes once plan's Bools are in it, on a copy in memory. Counting one parameter
+        /// (GetBitWidthByType) needs SDK 3.10.6; CalcTotalCost is in every version this package supports.
+        private static int CountBitsAfter(IndicatorPlan plan, VRCExpressionParameters source)
+        {
+            if (!plan.ChangesParameters)
+            {
+                return source.CalcTotalCost();
+            }
+
+            var copy = Object.Instantiate(source);
+            try
+            {
+                IndicatorApplier.WriteBools(plan, copy);
+                return copy.CalcTotalCost();
+            }
+            finally
+            {
+                Object.DestroyImmediate(copy);
             }
         }
 

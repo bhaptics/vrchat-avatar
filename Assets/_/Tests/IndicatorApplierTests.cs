@@ -168,7 +168,7 @@ namespace bHaptics.VRChatAvatar.Tests
             original.parameters = new[]
             {
                 new VRCExpressionParameters.Parameter { name = "Mine", valueType = VRCExpressionParameters.ValueType.Float, networkSynced = true },
-                new VRCExpressionParameters.Parameter { name = Bools[0], valueType = VRCExpressionParameters.ValueType.Int, networkSynced = true, bitWidth = 8, saved = true, defaultValue = 3f },
+                new VRCExpressionParameters.Parameter { name = Bools[0], valueType = VRCExpressionParameters.ValueType.Int, networkSynced = true, saved = true, defaultValue = 3f },
                 new VRCExpressionParameters.Parameter { name = Bools[1], valueType = VRCExpressionParameters.ValueType.Bool, networkSynced = false, saved = true, defaultValue = 1f },
             };
             AssetDatabase.CreateAsset(original, ParametersPath);
