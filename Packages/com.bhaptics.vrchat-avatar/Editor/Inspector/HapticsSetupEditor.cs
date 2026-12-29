@@ -89,7 +89,7 @@ namespace bHaptics.VRChatAvatar
                 return;
             }
 
-            // One plan for the build target serves the legacy warning and the Indicator Apply section.
+            // One plan serves the legacy warning and the Indicator Apply section.
             var plan = IndicatorPlanner.Plan(setup);
             buildTool = Platforms.GetBuildTool(setup, plan);
             ShowSetupMessages();
@@ -245,8 +245,8 @@ namespace bHaptics.VRChatAvatar
             }
         }
 
-        /// Show what Apply Indicators would change for the build target, what blocks it, and the synced bits it leaves.
-        /// Under NDMF the upload writes the indicators, so only what keeps it from that shows.
+        /// Show what Apply Indicators would change, what blocks it, and the synced bits it leaves.
+        /// When the upload adds the indicators, only what keeps it from that shows.
         private void ShowIndicators(IndicatorPlan plan)
         {
             var onAvatar = setup.GetComponent<VRCAvatarDescriptor>() != null;
@@ -264,8 +264,8 @@ namespace bHaptics.VRChatAvatar
             bar.value = plan.bitsAfter;
             bar.title = $"{plan.bitsAfter} / {VRCExpressionParameters.MAX_PARAMETER_COST} bits, bHaptics {plan.bools.Count}";
 
-            Show("ndmf-indicators", inBuild);
-            root.Q<MessageBox>("ndmf-indicators").text = $"{buildTool} adds the indicators in the upload, so you don't have to apply them.";
+            Show("build-indicators", inBuild);
+            root.Q<MessageBox>("build-indicators").text = $"{buildTool} adds the indicators in the upload, so you don't have to apply them.";
             Show("indicators-lit", !inBuild && plan.LeavesIndicatorsLit);
             Show("aac-missing", aacMissing);
             root.Q<ObjectField>("fx").SetValueWithoutNotify(plan.fx);

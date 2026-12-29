@@ -47,14 +47,16 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void WithoutFx_PlansEveryLayerAndBool()
         {
+            // The cost of VRChat's defaults depends on the SDK: 3.10.0's hold 13 unnamed Ints more than 3.10.2's.
+            var defaults = AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(IndicatorPlanner.DefaultParametersPath);
+
             var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.fx, Is.Null);
             Assert.That(plan.layersToAdd, Is.EqualTo(Bools));
             Assert.That(plan.boolsToAdd, Is.EqualTo(Bools));
-            // VRChat's defaults: VRCEmote (Int) and two Floats.
-            Assert.That(plan.bitsBefore, Is.EqualTo(24));
-            Assert.That(plan.bitsAfter, Is.EqualTo(26));
+            Assert.That(plan.bitsBefore, Is.EqualTo(defaults.CalcTotalCost()));
+            Assert.That(plan.bitsAfter, Is.EqualTo(plan.bitsBefore + 2));
             Assert.That(plan.layers.Select(l => l.bonePath), Is.EqualTo(new[] { "bHaptics Test/Offset/Receivers/Indicator/Head_0", "bHaptics Test/Offset/Receivers/Indicator/Head_1" }));
             Assert.That(plan.copiesDefaultMenu, Is.True);
             Assert.That(plan.blockers, Is.Empty);
@@ -226,9 +228,26 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
+        public void AtTheBitLimit_DoesNotBlock()
+        {
+            var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            // 254 bits of the avatar's own: 31 synced Ints and 6 synced Bools.
+            parameters.parameters = Enumerable.Range(0, 31).Select(i => Parameter($"Int{i}", VRCExpressionParameters.ValueType.Int))
+                .Concat(Enumerable.Range(0, 6).Select(i => Parameter($"Bool{i}", VRCExpressionParameters.ValueType.Bool))).ToArray();
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
+
+            var plan = IndicatorPlanner.Plan(setup);
+
+            Assert.That(plan.bitsAfter, Is.EqualTo(256));
+            Assert.That(plan.blockers, Is.Empty);
+        }
+
+        [Test]
         public void OtherToolsParameters_CountTowardTheBitLimit()
         {
-            // VRChat's 24 default bits and 231 another tool adds leave room for one of the two Bools.
+            // The avatar's 24 bits and 231 another tool adds leave room for one of the two Bools.
+            Give24BitsOfParameters();
             IndicatorPlanner.OtherToolsParameters = _ => new[] { ("Theirs", 231) };
 
             var plan = IndicatorPlanner.Plan(setup);
@@ -241,7 +260,8 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void OtherToolsParameters_DeclaredAlready_CountOnce()
         {
-            // VRCEmote is one of VRChat's defaults, and the Bool is ours.
+            // VRCEmote is one of the avatar's own, and the Bool is ours.
+            Give24BitsOfParameters();
             IndicatorPlanner.OtherToolsParameters = _ => new[] { ("VRCEmote", 8), (Bools[0], 1), ("Theirs", 2) };
 
             var plan = IndicatorPlanner.Plan(setup);
@@ -354,6 +374,64 @@ namespace bHaptics.VRChatAvatar.Tests
             // A synced Int (8 bits) becomes a Bool (1), and the unsynced Bool starts costing 1.
             Assert.That(plan.bitsBefore, Is.EqualTo(8));
             Assert.That(plan.bitsAfter, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void BitWidthsOfTheirOwn_Count()
+        {
+            // By name: SDK 3.10.5 and older have no bit widths.
+            var bitWidth = typeof(VRCExpressionParameters.Parameter).GetField("bitWidth");
+            if (bitWidth == null)
+            {
+                Assert.Ignore("This VRChat SDK has no bit widths.");
+            }
+
+            var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            parameters.parameters = new[]
+            {
+                Parameter("Mine", VRCExpressionParameters.ValueType.Float),
+                Parameter(Bools[0], VRCExpressionParameters.ValueType.Int),
+                Parameter(Bools[1], VRCExpressionParameters.ValueType.Bool),
+            };
+            foreach (var parameter in parameters.parameters)
+            {
+                bitWidth.SetValue(parameter, (byte)4);
+            }
+
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
+
+            var plan = IndicatorPlanner.Plan(setup);
+
+            // The Float and the Int take 4 each, a Bool always 1; then the Int becomes a Bool.
+            Assert.That(plan.bitsBefore, Is.EqualTo(9));
+            Assert.That(plan.bitsAfter, Is.EqualTo(6));
+        }
+
+        [Test]
+        public void Planning_LeavesTheSourceParametersAlone()
+        {
+            var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            // One of the avatar's own and, of ours, one to fix and one to remove; the plan adds the second Bool.
+            parameters.parameters = new[]
+            {
+                Parameter("Mine", VRCExpressionParameters.ValueType.Int),
+                Parameter(Bools[0], VRCExpressionParameters.ValueType.Int),
+                Parameter("bHaptics/Head/3", VRCExpressionParameters.ValueType.Bool),
+            };
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
+            var json = EditorJsonUtility.ToJson(parameters);
+            var loaded = Resources.FindObjectsOfTypeAll<VRCExpressionParameters>().Length;
+
+            var plan = IndicatorPlanner.Plan(setup);
+
+            Assert.That(plan.bitsBefore, Is.EqualTo(17));
+            Assert.That(plan.bitsAfter, Is.EqualTo(10));
+            Assert.That(descriptor.expressionParameters, Is.SameAs(parameters));
+            Assert.That(EditorJsonUtility.ToJson(parameters), Is.EqualTo(json));
+            // The copy the bits are counted on is gone.
+            Assert.That(Resources.FindObjectsOfTypeAll<VRCExpressionParameters>().Length, Is.EqualTo(loaded));
         }
 
         [Test]
@@ -559,6 +637,20 @@ namespace bHaptics.VRChatAvatar.Tests
         private static VRCExpressionParameters.Parameter Parameter(string name, VRCExpressionParameters.ValueType type)
         {
             return new VRCExpressionParameters.Parameter { name = name, valueType = type, networkSynced = true, saved = false };
+        }
+
+        /// Put into the descriptor in-memory parameters that cost 24 bits, VRCEmote among them.
+        private void Give24BitsOfParameters()
+        {
+            var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            parameters.parameters = new[]
+            {
+                Parameter("VRCEmote", VRCExpressionParameters.ValueType.Int),
+                Parameter("VRCFaceBlendH", VRCExpressionParameters.ValueType.Float),
+                Parameter("VRCFaceBlendV", VRCExpressionParameters.ValueType.Float),
+            };
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
         }
 
         /// Put into the descriptor an in-memory FX holding the layers as Apply writes them, and parameters declaring the Bools.

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: bHaptics Avatar
   m_EditorClassIdentifier: 
   comment: 'bHaptics Avatar (com.bhaptics.vrchat-avatar): the bHaptics Player reads
-    the bOSC/ contact receiver parameters over OSC, PC (bOSC/v2) and Quest (bOSC/v2m).'
+    the bOSC/ contact receiver parameters over OSC.'
   meaninglessComponents: []
   parametersReadByExternalTools:
   - name: bOSC/.*

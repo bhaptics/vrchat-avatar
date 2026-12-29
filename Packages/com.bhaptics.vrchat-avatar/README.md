@@ -3,7 +3,7 @@
 Adds bHaptics haptic devices to VRChat avatars. Contact receivers on the avatar report where it's
 touched, and the bHaptics Player plays that on your devices.
 
-Full guide: [How to play VRChat with bHaptics](https://bhaptics.notion.site/How-to-play-VRChat-with-bHaptics-1226d5724b8b80229ab9e0001ab70b61)
+Full guide: [bHaptics Avatar Package V3](https://www.bhaptics.com/games/experiences/vr-chat/guide/avatar-package-v3/)
 
 ## Requirements
 
