@@ -255,8 +255,12 @@ copies deleted and recreated (breaks avatars sharing an FX file), editor writes 
 instances not recorded as overrides, silent failures (unmapped bone, mixed platforms).
 
 ## Contributing
-- Do not commit straight to `main`. Work on a branch and merge by PR with a merge commit, so the
-  per-intent commits survive.
+- `main` holds the last release and `develop` the work toward the next one. Do not commit straight
+  to either: branch from `develop` and open the PR against it (GitHub offers `main` by default).
+- To release, merge `develop` into `main` by PR, then run Build Release on `main`. An urgent fix to a
+  release branches from `main`, and is merged into `develop` as well.
+- Merge every PR with a merge commit, never a squash, so the per-intent commits survive and the two
+  branches share their history.
 - Split commits by intent, each revertible on its own.
 
 ## References
