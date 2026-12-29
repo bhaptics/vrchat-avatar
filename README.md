@@ -5,7 +5,7 @@ VRChat avatars. Version 3 is a rewrite of the legacy package,
 [bhaptics/VRChatOSC](https://github.com/bhaptics/VRChatOSC), and keeps its OSC contract
 (version 2), so the bHaptics Player reads avatars from both.
 
-User documentation: [How to play VRChat with bHaptics](https://bhaptics.notion.site/How-to-play-VRChat-with-bHaptics-1226d5724b8b80229ab9e0001ab70b61)
+User documentation: [bHaptics Avatar Package V3](https://www.bhaptics.com/games/experiences/vr-chat/guide/avatar-package-v3/)
 
 ## Layout
 
