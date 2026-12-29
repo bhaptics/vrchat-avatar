@@ -293,7 +293,7 @@ namespace bHaptics.VRChatAvatar
         {
             if (!Placement.IsAvatarRoot(setup.transform))
             {
-                Debug.LogWarning("[bHaptics] Put bHaptics Setup on the avatar root, next to its VRC Avatar Descriptor.", setup);
+                Debug.LogWarning($"[bHaptics] {IndicatorPlanner.NotOnRoot}", setup);
                 return false;
             }
 

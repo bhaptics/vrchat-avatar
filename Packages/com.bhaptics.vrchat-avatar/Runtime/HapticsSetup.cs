@@ -6,7 +6,7 @@ namespace bHaptics.VRChatAvatar
 {
     [DisallowMultipleComponent]
     [AddComponentMenu("bHaptics/bHaptics Setup")]
-    [HelpURL("https://bhaptics.notion.site/How-to-play-VRChat-with-bHaptics-1226d5724b8b80229ab9e0001ab70b61")]
+    [HelpURL("https://www.bhaptics.com/games/experiences/vr-chat/guide/avatar-package-v3/")]
     public class HapticsSetup : MonoBehaviour, IEditorOnly
     {
         public List<HapticDevice> devices = new();

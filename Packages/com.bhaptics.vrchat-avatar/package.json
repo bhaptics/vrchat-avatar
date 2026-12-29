@@ -1,8 +1,9 @@
 {
   "name": "com.bhaptics.vrchat-avatar",
   "displayName": "bHaptics Avatar",
-  "version": "3.0.0-preview.3",
+  "version": "3.0.0-preview.4",
   "description": "Adds bHaptics haptic devices to VRChat avatars.",
+  "documentationUrl": "https://www.bhaptics.com/games/experiences/vr-chat/guide/avatar-package-v3/",
   "gitDependencies": {},
   "vpmDependencies": {
     "com.vrchat.avatars": ">=3.10.0",
