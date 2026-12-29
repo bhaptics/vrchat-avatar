@@ -47,14 +47,16 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void WithoutFx_PlansEveryLayerAndBool()
         {
+            // The cost of VRChat's defaults depends on the SDK: 3.10.0's hold 13 unnamed Ints more than 3.10.2's.
+            var defaults = AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>(IndicatorPlanner.DefaultParametersPath);
+
             var plan = IndicatorPlanner.Plan(setup);
 
             Assert.That(plan.fx, Is.Null);
             Assert.That(plan.layersToAdd, Is.EqualTo(Bools));
             Assert.That(plan.boolsToAdd, Is.EqualTo(Bools));
-            // VRChat's defaults: VRCEmote (Int) and two Floats.
-            Assert.That(plan.bitsBefore, Is.EqualTo(24));
-            Assert.That(plan.bitsAfter, Is.EqualTo(26));
+            Assert.That(plan.bitsBefore, Is.EqualTo(defaults.CalcTotalCost()));
+            Assert.That(plan.bitsAfter, Is.EqualTo(plan.bitsBefore + 2));
             Assert.That(plan.layers.Select(l => l.bonePath), Is.EqualTo(new[] { "bHaptics Test/Offset/Receivers/Indicator/Head_0", "bHaptics Test/Offset/Receivers/Indicator/Head_1" }));
             Assert.That(plan.copiesDefaultMenu, Is.True);
             Assert.That(plan.blockers, Is.Empty);
@@ -244,7 +246,8 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void OtherToolsParameters_CountTowardTheBitLimit()
         {
-            // VRChat's 24 default bits and 231 another tool adds leave room for one of the two Bools.
+            // The avatar's 24 bits and 231 another tool adds leave room for one of the two Bools.
+            Give24BitsOfParameters();
             IndicatorPlanner.OtherToolsParameters = _ => new[] { ("Theirs", 231) };
 
             var plan = IndicatorPlanner.Plan(setup);
@@ -257,7 +260,8 @@ namespace bHaptics.VRChatAvatar.Tests
         [Test]
         public void OtherToolsParameters_DeclaredAlready_CountOnce()
         {
-            // VRCEmote is one of VRChat's defaults, and the Bool is ours.
+            // VRCEmote is one of the avatar's own, and the Bool is ours.
+            Give24BitsOfParameters();
             IndicatorPlanner.OtherToolsParameters = _ => new[] { ("VRCEmote", 8), (Bools[0], 1), ("Theirs", 2) };
 
             var plan = IndicatorPlanner.Plan(setup);
@@ -633,6 +637,20 @@ namespace bHaptics.VRChatAvatar.Tests
         private static VRCExpressionParameters.Parameter Parameter(string name, VRCExpressionParameters.ValueType type)
         {
             return new VRCExpressionParameters.Parameter { name = name, valueType = type, networkSynced = true, saved = false };
+        }
+
+        /// Put into the descriptor in-memory parameters that cost 24 bits, VRCEmote among them.
+        private void Give24BitsOfParameters()
+        {
+            var parameters = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            parameters.parameters = new[]
+            {
+                Parameter("VRCEmote", VRCExpressionParameters.ValueType.Int),
+                Parameter("VRCFaceBlendH", VRCExpressionParameters.ValueType.Float),
+                Parameter("VRCFaceBlendV", VRCExpressionParameters.ValueType.Float),
+            };
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = parameters;
         }
 
         /// Put into the descriptor an in-memory FX holding the layers as Apply writes them, and parameters declaring the Bools.
