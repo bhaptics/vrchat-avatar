@@ -26,9 +26,9 @@ but the OSC contract below. It is in early development.
 - Depends on VRChat SDK - Avatars (`com.vrchat.avatars` `>=3.10.0`).
 - Animator generation uses **Animator As Code 1.x**, not the legacy `V1-2022-04` tag v2 uses.
   The bHaptics listing (`https://vpm.bhaptics.com/index.json`) carries AAC core and its VRChat
-  extension, so VCC installs them with ours; until that listing is public, developers take AAC
-  from hai-vr's VPM listing (`https://hai-vr.github.io/vpm-listing/index.json`). An install that
-  skips VCC (the `.unitypackage`) can lack AAC, so code that uses AAC lives in its own editor
+  extension, so VCC installs them with ours; developers of this repository can take AAC from
+  that listing or from hai-vr's (`https://hai-vr.github.io/vpm-listing/index.json`). An install
+  that skips VCC (the `.unitypackage`) can lack AAC, so code that uses AAC lives in its own editor
   assembly, `com.bhaptics.vrchat-avatar.Editor.Aac`, that compiles only when AAC is installed
   (`versionDefines`); the inspector keeps working without it, warns, and guides the user to the
   bHaptics listing. That assembly only writes layers: on load it sets
@@ -43,7 +43,7 @@ but the OSC contract below. It is in early development.
 - VRCFury is optional, and `package.json` doesn't list it. Its build callback lives in its own
   editor assembly, `com.bhaptics.vrchat-avatar.Editor.VRCFury`, and its tests in
   `com.bhaptics.vrchat-avatar.Tests.VRCFury`; both compile only with VRCFury `>=1.1529.0 <2.0.0`
-  installed (`versionDefines`; only 1.1529 is measured). It uses VRCFury's public API
+  installed (`versionDefines`; measured with 1.1529 and 1.1551). It uses VRCFury's public API
   (`com.vrcfury.api`) and nothing else: VRCFury's own types are internal, so its components are
   found by type name. On load it sets `Platforms.VRCFuryBuilds`.
 - Call out any change to `package.json`, `Packages/vpm-manifest.json` or `Packages/manifest.json`;
@@ -167,8 +167,9 @@ Rules any design has to keep:
 - **Receivers are Local Only.** Every receiver we create is Local Only: only the wearer's client
   sends OSC to the Player, Local Only contacts count toward neither the performance rank nor
   Quest's 16, and others see indicators through synced parameters instead.
-- **Device placement.** A device is `<bone>/bHaptics <Device>` (the device root) `/Offset` `/`
-  its receivers and mesh. The device root's scale is normalised to metres (a Vest's is then
+- **Device placement.** A device is `<bone>/bHaptics <Device>` (the device root) `/Offset`
+  `/Receivers` (its receiver set) `/` the receiver nodes, mesh and indicator. The device root's
+  scale is normalised to metres (a Vest's is then
   scaled by the avatar's torso, hips to neck, against 0.43 m, fitted by eye a little under a real
   adult's 0.45 m) and its rotation is set
   once at creation from the avatar root's axes and bone positions, never from bone axes, in the
@@ -180,7 +181,8 @@ Rules any design has to keep:
   share that frame; the mesh sits at its origin, so a reset mesh reads 0 0 0, and the receiver
   nodes carry their own positions. Each device kind's rules (bone, axes,
   origin, scale, fallbacks) are code in one place; definitions hold the numbers and nodes.
-  Head and Vest use the avatar's axes; Forearm, Hand and Foot take theirs from bone positions.
+  Head and Vest use the avatar's axes; Forearm, Hand, Glove and Foot take theirs from bone
+  positions.
   The Offset is the user's adjustment and the only transform the inspector edits. No constraints:
   a glove's fingertip nodes sit under the finger bones, as parts outside the device root (on the
   hand, with a warning, when fingers are not mapped). A non-Humanoid rig
@@ -227,8 +229,9 @@ Rules any design has to keep:
   so. Our Bools are reported there too, for MA's parameter usage; MA reads that list in the build
   only to rename parameters.
 - **VRCFury builds.** When NDMF doesn't run and VRCFury builds the avatar (a VRCFury component
-  that isn't EditorOnly, the setup on the descriptor's object, and nothing of ours in the FX or
-  Expression Parameters slots), an `IVRCSDKPreprocessAvatarCallback` at -20000, before NDMF
+  that isn't EditorOnly, the setup on the descriptor's object, and nothing of ours or the legacy
+  package's in the FX or Expression Parameters slots), an `IVRCSDKPreprocessAvatarCallback` at
+  -20000, before NDMF
   (-11000) and VRCFury (-10000), does the build's work: it adds a VRCFury
   Full Controller holding our layers and Bools as assets in memory, with `bOSC/*` and `bHaptics/*`
   as global parameters so VRCFury doesn't rename them. VRCFury merges it and nothing is saved in
@@ -252,8 +255,12 @@ copies deleted and recreated (breaks avatars sharing an FX file), editor writes 
 instances not recorded as overrides, silent failures (unmapped bone, mixed platforms).
 
 ## Contributing
-- Do not commit straight to `main`. Work on a branch and merge by PR with a merge commit, so the
-  per-intent commits survive.
+- `main` holds the last release and `develop` the work toward the next one. Do not commit straight
+  to either: branch from `develop` and open the PR against it (GitHub offers `main` by default).
+- To release, merge `develop` into `main` by PR, then run Build Release on `main`. An urgent fix to a
+  release branches from `main`, and is merged into `develop` as well.
+- Merge every PR with a merge commit, never a squash, so the per-intent commits survive and the two
+  branches share their history.
 - Split commits by intent, each revertible on its own.
 
 ## References
