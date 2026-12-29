@@ -102,7 +102,7 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void AddDevice_UploadsThePcSet()
+        public void AddDevice_UploadsTheReceiverSet()
         {
             var device = HapticsSetupActions.AddDevice(setup, definition);
 
@@ -538,7 +538,7 @@ namespace bHaptics.VRChatAvatar.Tests
         }
 
         [Test]
-        public void AddDevice_BuildsTheIndicatorInThePcSetFromTheBindposes()
+        public void AddDevice_BuildsTheIndicatorInTheReceiverSetFromTheBindposes()
         {
             var model = GiveDefinitionIndicator();
 
